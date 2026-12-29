@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import { ChevronDown, ShoppingCart, Minus, Plus } from "lucide-react";
 
@@ -5,6 +6,7 @@ export const MenuItemCard = ({ menuItem, onAddToCart }) => {
     const [isExpanded, setIsExpanded] = useState(false);
     const [quantity, setQuantity] = useState(1);
 
+    // Convert PostgreSQL strings into arrays.
     const ingredients = Array.isArray(menuItem.ingredients)
         ? menuItem.ingredients
         : (menuItem.ingredients || "").split(",").map(item => item.trim()).filter(Boolean);
@@ -13,6 +15,7 @@ export const MenuItemCard = ({ menuItem, onAddToCart }) => {
         ? menuItem.tags
         : (menuItem.tags || "").split(",").map(tag => tag.trim()).filter(Boolean);
 
+    // Calculate total price based on selected quantity.
     const totalPrice = Number(menuItem.price) * quantity;
 
     const handleToggle = () => {
@@ -39,8 +42,10 @@ export const MenuItemCard = ({ menuItem, onAddToCart }) => {
             onClick={handleToggle}
             className="mx-3 w-auto cursor-pointer overflow-hidden rounded-2xl border border-[#073f7020] bg-[#fffdf8] shadow-[0_8px_20px_rgb(7_63_112_/_8%)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_12px_25px_rgb(7_63_112_/_12%)] sm:mx-auto sm:w-full sm:max-w-[850px]"
         >
+            {/* Main Card */}
             <div className="flex min-h-[120px] items-center gap-4 p-3 sm:min-h-[145px] sm:gap-5 sm:p-4">
 
+                {/* Image - Only visible when closed */}
                 {!isExpanded && (
                     <div className="h-[100px] w-[100px] shrink-0 overflow-hidden rounded-xl sm:h-[120px] sm:w-[120px]">
                         <img
@@ -51,6 +56,7 @@ export const MenuItemCard = ({ menuItem, onAddToCart }) => {
                     </div>
                 )}
 
+                {/* Item Information */}
                 <div className="min-w-0 flex-1 text-left">
                     <h3 className="m-0 text-base font-bold text-[#074d86] sm:text-xl">
                         {menuItem.name}
@@ -61,6 +67,7 @@ export const MenuItemCard = ({ menuItem, onAddToCart }) => {
                     </p>
                 </div>
 
+                {/* Price + Arrow */}
                 <div className="flex shrink-0 items-center gap-3">
                     <p className="m-0 text-sm font-bold text-[#074d86] sm:text-base">
                         ${(isExpanded ? totalPrice : Number(menuItem.price)).toFixed(2)}
@@ -75,6 +82,7 @@ export const MenuItemCard = ({ menuItem, onAddToCart }) => {
                 </div>
             </div>
 
+            {/* Expanded Section */}
             <div
                 className={`grid transition-all duration-300 ease-out ${
                     isExpanded
@@ -85,6 +93,7 @@ export const MenuItemCard = ({ menuItem, onAddToCart }) => {
                 <div className="overflow-hidden">
                     <div className="border-t border-[#073f7015] px-4 pb-5 pt-4 text-left sm:px-5">
 
+                        {/* Large Image */}
                         <div className="mb-4 h-[220px] w-full overflow-hidden rounded-xl sm:h-[300px]">
                             <img
                                 src={menuItem.image}
@@ -93,10 +102,12 @@ export const MenuItemCard = ({ menuItem, onAddToCart }) => {
                             />
                         </div>
 
+                        {/* Description */}
                         <p className="m-0 text-sm leading-relaxed text-[#30678d] sm:text-base">
                             {menuItem.description}
                         </p>
 
+                        {/* Tags */}
                         {tags.length > 0 && (
                             <div className="mt-4 flex flex-wrap gap-2">
                                 {tags.map((tag, index) => (
@@ -110,6 +121,7 @@ export const MenuItemCard = ({ menuItem, onAddToCart }) => {
                             </div>
                         )}
 
+                        {/* Quantity Selector */}
                         <div
                             className="mt-6 flex items-center justify-between"
                             onClick={(e) => e.stopPropagation()}
@@ -144,6 +156,7 @@ export const MenuItemCard = ({ menuItem, onAddToCart }) => {
                             </div>
                         </div>
 
+                        {/* Add to Cart Button */}
                         <button
                             type="button"
                             onClick={handleAddToCart}

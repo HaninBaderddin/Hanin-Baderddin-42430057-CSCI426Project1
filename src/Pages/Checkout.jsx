@@ -1,11 +1,17 @@
 
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import {ArrowLeft,Banknote,CheckCircle2,ShoppingBag,Truck, Utensils} from "lucide-react";
-
 import { useCart } from "../context/CartContext";
-import { saveOrderLocally } from "../Data/orderStorage";
+import {
+    ArrowLeft,
+    Utensils,
+    ShoppingBag,
+    Truck,
+    Banknote,
+    CheckCircle2,
+} from "lucide-react";
 
+const API_URL = "http://localhost:5002";
 const DELIVERY_FEE = 4;
 
 export default function Checkout() {
@@ -15,493 +21,701 @@ export default function Checkout() {
         cartItems,
         total,
         itemCount,
-        clearCart,
-        showNotification
+        loading,
+        fetchCart,
     } = useCart();
 
     const [orderType, setOrderType] = useState("Dine-in");
 
     const [formData, setFormData] = useState({
-        customerName: "",
-        phone: "",
         tableNumber: "",
-        deliveryLocation: "",
-        details: "",
-        additionalDetails: ""
+        firstName: "",
+        lastName: "",
+        phone: "",
+        address: "",
+        date: "",
+        time: "",
     });
 
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState("");
-    const [placedOrder, setPlacedOrder] = useState(null);
+    const [success, setSuccess] = useState(false);
+    const [orderNumber, setOrderNumber] = useState(null);
 
-    const deliveryFee =
-        orderType === "Delivery" ? DELIVERY_FEE : 0;
+    const subtotal = Number(total) || 0;
+    const deliveryFee = orderType === "Delivery" ? DELIVERY_FEE : 0;
+    const finalTotal = subtotal + deliveryFee;
 
-    const finalTotal = total + deliveryFee;
+    const handleChange = (e) => {
+        const { name, value } = e.target;
 
-    //when the customer enters their name, phone number, or delivery address, 
-    // this function captures the new value and updates the formData state.
-    const updateField = (event) => {
-        setFormData((previous) => ({
-            ...previous,
-            [event.target.name]: event.target.value
+        setFormData((prev) => ({
+            ...prev,
+            [name]: value,
         }));
     };
 
-    const handleSubmit = (event) => {
-        event.preventDefault();
-        //initially no errors
+    const handleOrderTypeChange = (type) => {
+        setOrderType(type);
+        setError("");
+    };
+
+    const handleSubmit = async (e) => {
+        e.preventDefault();
         setError("");
 
         if (!cartItems.length) {
-            return setError("Your cart is empty.");
+            setError("Your cart is empty.");
+            return;
         }
 
+        // Validate customer information for all order types.
         if (
-            !formData.customerName.trim() ||
+            !formData.firstName.trim() ||
+            !formData.lastName.trim() ||
             !formData.phone.trim()
         ) {
-            return setError(
-                "Please enter your name and phone number."
+            setError("Please complete your contact information.");
+            return;
+        }
+
+        // Dine-in requires a table number.
+        if (orderType === "Dine-in" && !formData.tableNumber.trim()) {
+            setError("Please enter your table number.");
+            return;
+        }
+
+        // Pickup and Delivery require a future date and time.
+        if (orderType === "Pickup" || orderType === "Delivery") {
+            if (!formData.date || !formData.time) {
+                setError("Please select your date and time.");
+                return;
+            }
+
+            const selectedDateTime = new Date(
+                `${formData.date}T${formData.time}`
             );
+
+            if (selectedDateTime <= new Date()) {
+                setError("Please select a future date and time.");
+                return;
+            }
         }
 
-        if (
-            orderType === "Dine-in" &&
-            !formData.tableNumber.trim()
-        ) {
-            return setError("Please enter your table number.");
+        // Delivery requires an address.
+        if (orderType === "Delivery" && !formData.address.trim()) {
+            setError("Please enter your delivery address.");
+            return;
         }
 
-        if (
-            orderType === "Delivery" &&
-            !formData.deliveryLocation.trim()
-        ) {
-            return setError(
-                "Please enter your delivery location."
-            );
-        }
-
-        //Its purpose is to combine the customer's additional order information into one string before saving the order.
-        const details = [ //We create an array called details to collect the information we want to include with the order.
-            /* I use a ternary operator to check whether the customer selected Dine-in. 
-            If so, I include the table number; otherwise, I add an empty string.
-            Then, I include any additional instructions entered by the customer. 
-            I use filter(Boolean) to remove empty values and join() to combine the remaining information into one string, separated by a bullet*/
-            orderType === "Dine-in"
-                ? `Table: ${formData.tableNumber.trim()}`
-                : "",
-            formData.details.trim()
-        ]
-            .filter(Boolean)
-            .join(" • "); //filter() creates a new array containing only the elements that pass a condition. Boolean converts each element into true or false.
-
-            //Its purpose is to create an object called orderData containing all the information about the customer's order.
-            //This object organizes the customer information, order type, items, total price, and order status before the order is saved.
         const orderData = {
-            customerName: formData.customerName.trim(),
-            phone: formData.phone.trim(),
             orderType,
-            deliveryLocation:
-                orderType === "Delivery"
-                    ? formData.deliveryLocation.trim()
-                    : "",
-            details,
-            additionalDetails:
-                formData.additionalDetails.trim(),
-            items: cartItems.map((item) => ({
-                name: item.name,
-                quantity: item.quantity,
-                price: item.price
-            })),
-            total: finalTotal,
-            status: "Pending"
+            paymentMethod: "Cash",
+
+            firstName: formData.firstName.trim(),
+            lastName: formData.lastName.trim(),
+            phone: formData.phone.trim(),
+
+            ...(orderType === "Dine-in"
+                ? {
+                    tableNumber: formData.tableNumber.trim(),
+                }
+                : {
+                    date: formData.date,
+                    time: formData.time,
+                }),
+
+            ...(orderType === "Delivery"
+                ? {
+                    address: formData.address.trim(),
+                }
+                : {}),
         };
 
-        //the purpose of this is to save the order, update the page, clear the shopping cart, and handle any errors that might occur during submission.
         try {
-            setSubmitting(true); //This indicates that the order is currently being submitted.
+            setSubmitting(true);
 
-            const savedOrder = saveOrderLocally(orderData); //Here, we call the saveOrderLocally() function and pass it the orderData object we created earlier.
-            //We store the result because the function may add additional information to the order, such as an order ID and submission date.
-            setPlacedOrder(savedOrder); //We use it so the Checkout page can display the order confirmation and its information.
-            clearCart(); // we clear the cart after submitting
+            const response = await fetch(`${API_URL}/checkout`, {
+                method: "POST",
+                credentials: "include",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify(orderData),
+            });
 
-            showNotification(
-                "Your order was submitted successfully."
-            );
-        } catch (error) {
-            console.error("Error saving order:", error);
+            const data = await response.json();
 
+            if (!response.ok) {
+                throw new Error(
+                    data.error || data.message || "Unable to place your order."
+                );
+            }
+
+            setOrderNumber(data.orderId || data.order?.ID || null);
+            setSuccess(true);
+
+            // Refresh the cart after the backend clears the session cart.
+            await fetchCart();
+
+        } catch (err) {
+            console.error("CHECKOUT ERROR:", err);
             setError(
-                "Unable to save your order. Please try again."
+                err.message || "Something went wrong. Please try again."
             );
         } finally {
-            setSubmitting(false); //Because the submission process has finished, whether it succeeded or failed.
+            setSubmitting(false);
         }
     };
 
-    // This code displays the Order Confirmation page after the customer successfully submits an order in your SALT website.
-    //Its main purpose is to show the customer that their order was placed successfully, 
-    // display their order ID, and provide a button to return to the Home page.
-    if (placedOrder) {
+    if (loading) {
         return (
-            <div className="min-h-[70vh] bg-[#fffdf8] px-5 py-16">
-                <div className="mx-auto max-w-md rounded-2xl border border-[#073f7020] bg-[#fffdf8] p-8 text-center shadow-[0_8px_20px_rgb(7_63_112_/_8%)]">
+            <div className="min-h-screen flex items-center justify-center bg-[#fffdf8] text-[#073f70]">
+                Loading your cart...
+            </div>
+        );
+    }
 
-                    <CheckCircle2
-                        size={54}
-                        className="mx-auto text-emerald-600"
-                    />
+    if (success) {
+        return (
+            <div className="min-h-screen bg-[#fffdf8] flex items-center justify-center px-5">
+                <div className="bg-white shadow-lg rounded-2xl p-8 max-w-md w-full text-center">
+                    <div className="w-16 h-16 rounded-full bg-green-100 text-green-700 flex items-center justify-center text-3xl mx-auto mb-5">
+                        ✓
+                    </div>
 
-                    <h1 className="mt-5 text-2xl font-bold text-[#074d86]">
+                    <h1 className="text-2xl font-bold text-[#073f70] mb-3">
                         Order Placed!
                     </h1>
 
-                    <p className="mt-3 text-sm text-[#4780a0]">
-                        Thank you for choosing SALT.
-                        Your order has been saved.
+                    <p className="text-gray-600 mb-4">
+                        Thank you for choosing SALT. Your order has been
+                        successfully submitted.
                     </p>
 
-                    <p className="mt-3 text-sm font-semibold text-[#073f70]">
-                        Order #{placedOrder.id.slice(0, 8)}
+                    {orderNumber && (
+                        <p className="font-semibold text-[#073f70] mb-5">
+                            Order number: #{orderNumber}
+                        </p>
+                    )}
+
+                    <p className="text-sm text-gray-500 mb-6">
+                        Payment method: Cash
                     </p>
 
                     <button
-                        type="button"
                         onClick={() => navigate("/")}
-                        className="mt-6 w-full rounded-xl bg-[#073f70] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#0a568f]"
+                        className="w-full bg-[#073f70] hover:bg-[#052f55] text-white py-3 rounded-lg font-semibold transition"
                     >
                         Back to Home
                     </button>
-
                 </div>
             </div>
         );
     }
 
-    // Empty Cart
     if (!cartItems.length) {
         return (
-            <div className="min-h-[70vh] bg-[#fffdf8] px-5 py-16 text-center">
+            <div className="min-h-screen bg-[#fffdf8] flex flex-col items-center justify-center px-5 text-center">
+                <div className="text-5xl mb-4">🛍️</div>
 
-                <ShoppingBag
-                    size={46}
-                    className="mx-auto text-[#4780a0]"
-                />
-
-                <h1 className="mt-4 text-2xl font-bold text-[#074d86]">
-                    Your Cart Is Empty
+                <h1 className="text-2xl font-bold text-[#073f70] mb-2">
+                    Your Cart is Empty
                 </h1>
 
-                <p className="mt-2 text-sm text-[#4780a0]">
-                    Add dishes before you begin checkout.
+                <p className="text-gray-500 mb-6">
+                    Add some delicious dishes before checking out.
                 </p>
 
                 <button
-                    type="button"
-                    onClick={() => navigate("/")}
-                    className="mt-6 rounded-xl bg-[#073f70] px-6 py-3 text-sm font-semibold text-white"
+                    onClick={() => navigate("/menu")}
+                    className="bg-[#073f70] text-white px-7 py-3 rounded-lg hover:bg-[#052f55] transition"
                 >
                     Explore Our Menu
                 </button>
-
             </div>
         );
     }
 
-    // Checkout Page
     return (
-        <div className="min-h-[70vh] bg-[#fffdf8] px-4 py-10 sm:px-8">
+        <div className="min-h-screen bg-[#fffdf8] py-10 px-4 sm:px-8">
 
-            <div className="mx-auto mb-10 max-w-6xl">
+            {/* Page Header */}
+            <div className="max-w-6xl mx-auto mb-10">
 
+                {/* Back Button */}
                 <button
                     type="button"
-                    onClick={() => navigate("/cart")}
-                    className="inline-flex items-center gap-2 rounded-full border border-[#073f7020] bg-[#fffdf8] px-5 py-2.5 text-sm font-medium text-[#073f70] transition hover:bg-[#f0ede4]"
+                    onClick={() => navigate(-1)}
+                    className="inline-flex items-center gap-2 px-5 py-2.5
+    bg-[#fffdf8] border border-[#e5e1d6]
+    rounded-full text-[#073f70] font-medium text-sm
+    hover:bg-[#f0ede4] hover:border-[#073f70]
+    transition-all duration-200"
                 >
-                    <ArrowLeft size={17} />
-                    Back to cart
+                    <ArrowLeft size={17} strokeWidth={2} />
+                    Back
                 </button>
 
-                <div className="mt-3 text-center">
-                    <h1 className="text-3xl font-bold text-[#074d86] sm:text-4xl">
+                <div className="text-center">
+                    {/* <p className="text-gray-500">
+                        Almost there
+                    </p> */}
+
+                    <h1 className="text-4xl font-bold text-[#073f70] mt-2">
                         Checkout
                     </h1>
 
-                    <p className="mt-2 text-sm text-[#4780a0]">
+                    <p className="text-gray-500 mt-3">
                         Complete your order and enjoy your SALT experience.
                     </p>
                 </div>
-
             </div>
 
             <form
                 onSubmit={handleSubmit}
-                className="mx-auto grid max-w-6xl grid-cols-1 gap-8 lg:grid-cols-3"
+                className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-8"
             >
 
-                {/* Left Section */}
-                <div className="space-y-7 lg:col-span-2">
+                {/* Checkout Form */}
+                <div className="lg:col-span-2 space-y-7">
 
                     {/* Order Type */}
-                    <section className="rounded-2xl border border-[#073f7020] bg-[#fffdf8] p-6 shadow-[0_8px_20px_rgb(7_63_112_/_8%)] sm:p-8">
-
-                        <h2 className="text-xl font-bold text-[#074d86]">
+                    <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 sm:p-8">
+                        <h2 className="text-xl font-bold text-[#073f70] mb-2">
                             How would you like your order?
                         </h2>
 
-                        <p className="mt-2 text-sm text-[#4780a0]">
+                        <p className="text-gray-500 text-sm mb-6">
                             Choose your preferred order type.
                         </p>
 
-                        <div className="mt-6 grid gap-4 sm:grid-cols-3">
-
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                             {[
                                 {
                                     type: "Dine-in",
                                     icon: Utensils,
-                                    text: "Enjoy your meal at SALT"
+                                    description: "Enjoy your meal at SALT",
                                 },
                                 {
                                     type: "Pickup",
                                     icon: ShoppingBag,
-                                    text: "Collect your order"
+                                    description: "Collect your order",
                                 },
                                 {
                                     type: "Delivery",
                                     icon: Truck,
-                                    text: "Delivered to your door"
-                                }
-                            ].map(({ type, icon: Icon, text }) => (
+                                    description: "Delivered to your door",
+                                },
+                            ].map(({ type, icon: Icon, description }) => (
                                 <button
                                     key={type}
                                     type="button"
-                                    onClick={() => setOrderType(type)}
-                                    className={`flex flex-col items-center gap-3 rounded-xl border p-5 transition ${
-                                        orderType === type
-                                            ? "border-[#073f70] bg-[#073f70] text-white"
-                                            : "border-[#073f7020] text-[#073f70] hover:bg-[#f8f6ef]"
-                                    }`}
+                                    onClick={() => handleOrderTypeChange(type)}
+                                    className={`flex flex-col items-center justify-center gap-3 border rounded-xl p-5 transition-all duration-200 ${orderType === type
+                                        ? "bg-[#073f70] border-[#073f70] text-white shadow-md"
+                                        : "bg-white border-gray-200 text-[#073f70] hover:border-[#073f70] hover:bg-[#f8f6ef]"
+                                        }`}
                                 >
-                                    <Icon size={25} />
+                                    <div
+                                        className={`w-12 h-12 rounded-full flex items-center justify-center ${orderType === type
+                                            ? "bg-white/15"
+                                            : "bg-[#f0f4f7]"
+                                            }`}
+                                    >
+                                        <Icon
+                                            size={25}
+                                            strokeWidth={1.8}
+                                            className={
+                                                orderType === type
+                                                    ? "text-white"
+                                                    : "text-[#073f70]"
+                                            }
+                                        />
+                                    </div>
 
-                                    <span className="font-semibold">
+                                    <span className="font-semibold text-base">
                                         {type}
                                     </span>
 
                                     <span
-                                        className={`text-xs ${
-                                            orderType === type
-                                                ? "text-white/80"
-                                                : "text-[#4780a0]"
-                                        }`}
+                                        className={`text-xs ${orderType === type
+                                            ? "text-white/80"
+                                            : "text-gray-500"
+                                            }`}
                                     >
-                                        {text}
+                                        {description}
                                     </span>
                                 </button>
                             ))}
-
                         </div>
                     </section>
 
-                    {/* Customer Information */}
-                    <section className="rounded-2xl border border-[#073f7020] bg-[#fffdf8] p-6 shadow-[0_8px_20px_rgb(7_63_112_/_8%)] sm:p-8">
+                    {/* Dine-in Information */}
+                    {orderType === "Dine-in" && (
+                        <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 sm:p-8">
+                            <h2 className="text-xl font-bold text-[#073f70] mb-2">
+                                Table Information
+                            </h2>
 
-                        <h2 className="text-xl font-bold text-[#074d86]">
-                            Customer Information
+                            <p className="text-gray-500 text-sm mb-6">
+                                Enter the number of the table you're sitting at.
+                            </p>
+
+                            <label className="block text-sm font-semibold text-gray-700 mb-2">
+                                Table Number
+                            </label>
+
+                            <input
+                                type="text"
+                                name="tableNumber"
+                                value={formData.tableNumber}
+                                onChange={handleChange}
+                                min="1"
+                                step="1"
+                                required
+                                placeholder="Enter your table number"
+                                className="checkout-input"
+                            />
+                        </section>
+                    )}
+
+                    {/* Customer Contact Information */}
+                    <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 sm:p-8">
+                        <h2 className="text-xl font-bold text-[#073f70] mb-6">
+                            Contact Information
                         </h2>
 
-                        <div className="mt-6 grid gap-5 sm:grid-cols-2">
-
-                            <label className="text-sm font-semibold text-[#30678d]">
-                                Full Name
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                            <div>
+                                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                                    First Name
+                                </label>
 
                                 <input
+                                    type="text"
+                                    name="firstName"
+                                    value={formData.firstName}
+                                    onChange={handleChange}
                                     required
-                                    name="customerName"
-                                    value={formData.customerName}
-                                    onChange={updateField}
-                                    placeholder="Your full name"
-                                    className="mt-2 w-full rounded-lg border border-[#073f7020] bg-[#fffdf8] px-4 py-3 font-normal outline-none transition focus:border-[#073f70] focus:ring-2 focus:ring-[#073f70]/10"
+                                    placeholder="First name"
+                                    className="checkout-input"
                                 />
-                            </label>
+                            </div>
 
-                            <label className="text-sm font-semibold text-[#30678d]">
-                                Phone Number
+                            <div>
+                                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                                    Last Name
+                                </label>
 
                                 <input
+                                    type="text"
+                                    name="lastName"
+                                    value={formData.lastName}
+                                    onChange={handleChange}
                                     required
+                                    placeholder="Last name"
+                                    className="checkout-input"
+                                />
+                            </div>
+
+                            <div className="sm:col-span-2">
+                                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                                    Phone Number
+                                </label>
+
+                                <input
+                                    type="tel"
                                     name="phone"
                                     value={formData.phone}
-                                    onChange={updateField}
-                                    placeholder="Your phone number"
-                                    className="mt-2 w-full rounded-lg border border-[#073f7020] bg-[#fffdf8] px-4 py-3 font-normal outline-none transition focus:border-[#073f70] focus:ring-2 focus:ring-[#073f70]/10"
+                                    onChange={handleChange}
+                                    required
+                                    placeholder="Enter your phone number"
+                                    className="checkout-input"
                                 />
-                            </label>
-
-                            {orderType === "Dine-in" && (
-                                <label className="text-sm font-semibold text-[#30678d] sm:col-span-2">
-                                    Table Number
-
-                                    <input
-                                        required
-                                        name="tableNumber"
-                                        value={formData.tableNumber}
-                                        onChange={updateField}
-                                        placeholder="Your table number"
-                                        className="mt-2 w-full rounded-lg border border-[#073f7020] bg-[#fffdf8] px-4 py-3 font-normal outline-none transition focus:border-[#073f70] focus:ring-2 focus:ring-[#073f70]/10"
-                                    />
-                                </label>
-                            )}
-
-                            {orderType === "Delivery" && (
-                                <label className="text-sm font-semibold text-[#30678d] sm:col-span-2">
-                                    Delivery Location
-
-                                    <input
-                                        required
-                                        name="deliveryLocation"
-                                        value={formData.deliveryLocation}
-                                        onChange={updateField}
-                                        placeholder="Street, building, and area"
-                                        className="mt-2 w-full rounded-lg border border-[#073f7020] bg-[#fffdf8] px-4 py-3 font-normal outline-none transition focus:border-[#073f70] focus:ring-2 focus:ring-[#073f70]/10"
-                                    />
-                                </label>
-                            )}
-
-                            <label className="text-sm font-semibold text-[#30678d] sm:col-span-2">
-                                Order Details
-
-                                <input
-                                    name="details"
-                                    value={formData.details}
-                                    onChange={updateField}
-                                    placeholder="Preferred pickup time or delivery instructions"
-                                    className="mt-2 w-full rounded-lg border border-[#073f7020] bg-[#fffdf8] px-4 py-3 font-normal outline-none transition focus:border-[#073f70] focus:ring-2 focus:ring-[#073f70]/10"
-                                />
-                            </label>
-
-                            <label className="text-sm font-semibold text-[#30678d] sm:col-span-2">
-                                Additional Details
-
-                                <textarea
-                                    name="additionalDetails"
-                                    value={formData.additionalDetails}
-                                    onChange={updateField}
-                                    rows="4"
-                                    placeholder="Allergies, special requests, or anything else"
-                                    className="mt-2 w-full resize-y rounded-lg border border-[#073f7020] bg-[#fffdf8] px-4 py-3 font-normal outline-none transition focus:border-[#073f70] focus:ring-2 focus:ring-[#073f70]/10"
-                                />
-                            </label>
-
+                            </div>
                         </div>
                     </section>
+
+                    {(orderType === "Pickup" || orderType === "Delivery") && (
+                        <>
+                            {/* Date and Time */}
+                            <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 sm:p-8">
+                                <h2 className="text-xl font-bold text-[#073f70] mb-6">
+                                    {orderType === "Pickup"
+                                        ? "Pickup Schedule"
+                                        : "Delivery Schedule"}
+                                </h2>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                                    <div>
+                                        <label className="block text-sm font-semibold text-gray-700 mb-2">
+                                            Date
+                                        </label>
+
+                                        <input
+                                            type="date"
+                                            name="date"
+                                            value={formData.date}
+                                            onChange={handleChange}
+                                            min={new Date().toLocaleDateString("en-CA")}
+                                            required
+                                            className="checkout-input checkout-date-input"
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-sm font-semibold text-gray-700 mb-2">
+                                            Time
+                                        </label>
+
+                                        <input
+                                            type="time"
+                                            name="time"
+                                            value={formData.time}
+                                            onChange={handleChange}
+                                            required
+                                            className="checkout-input checkout-date-input"
+                                        />
+                                    </div>
+                                </div>
+                            </section>
+                        </>
+                    )}
+
+                    {/* Delivery Address */}
+                    {orderType === "Delivery" && (
+                        <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 sm:p-8">
+                            <h2 className="text-xl font-bold text-[#073f70] mb-6">
+                                Delivery Address
+                            </h2>
+
+                            <label className="block text-sm font-semibold text-gray-700 mb-2">
+                                Full Address
+                            </label>
+
+                            <textarea
+                                name="address"
+                                value={formData.address}
+                                onChange={handleChange}
+                                required
+                                rows="3"
+                                placeholder="Enter your complete delivery address"
+                                className="w-full border border-gray-300 rounded-lg px-4 py-3 outline-none resize-none focus:border-[#073f70] focus:ring-1 focus:ring-[#073f70]"
+                            />
+                        </section>
+                    )}
+
+                    {/* Payment */}
+                    <div className="flex items-center gap-4 border border-[#073f70] bg-[#f8f6ef] rounded-xl p-4">
+                        <div className="w-12 h-12 rounded-full bg-[#073f70] flex items-center justify-center">
+                            <Banknote size={24} className="text-white" strokeWidth={1.8} />
+                        </div>
+
+                        <div>
+                            <p className="font-semibold text-[#073f70]">
+                                Cash
+                            </p>
+
+                            <p className="text-sm text-gray-500">
+                                Pay in cash when your order is served or received.
+                            </p>
+                        </div>
+
+                        <CheckCircle2
+                            size={23}
+                            className="ml-auto text-[#073f70]"
+                            strokeWidth={2}
+                        />
+                    </div>
 
                 </div>
 
-                {/* Right Section - Order Summary */}
-                <aside className="h-fit rounded-2xl border border-[#073f7020] bg-[#fffdf8] p-6 shadow-[0_8px_20px_rgb(7_63_112_/_8%)] lg:sticky lg:top-28">
+                {/* Order Summary */}
+                <aside className="h-fit bg-white rounded-2xl shadow-sm border border-gray-100 p-6 sm:p-8 lg:sticky lg:top-6">
+                    <h2 className="text-xl font-bold text-[#073f70] mb-6">
+                        Order Summary
+                    </h2>
 
-                    <div className="flex items-center gap-2">
-
-                        <Banknote
-                            size={20}
-                            className="text-[#074d86]"
-                        />
-
-                        <h2 className="text-xl font-bold text-[#074d86]">
-                            Order Summary
-                        </h2>
-
-                    </div>
-
-                    <p className="mt-2 text-sm text-[#4780a0]">
-                        {itemCount} {itemCount === 1 ? "item" : "items"} in your cart
+                    <p className="text-sm text-gray-500 mb-5">
+                        {itemCount} item{itemCount === 1 ? "" : "s"} in your cart
                     </p>
 
-                    {/* Cart Items */}
-                    <div className="mt-5 max-h-72 space-y-4 overflow-y-auto">
+                    <div className="space-y-5 max-h-80 overflow-y-auto pr-1">
+                        {cartItems.map((item) => {
+                            const image =
+                                item.image ||
+                                item.images?.[0]?.url ||
+                                "";
 
-                        {cartItems.map((item) => (
-                            <div
-                                key={item.id}
-                                className="flex items-center gap-3"
-                            >
-                                <img
-                                    src={item.image}
-                                    alt=""
-                                    className="h-14 w-14 rounded-lg object-cover"
-                                />
+                            const itemId = item.id ?? item.menuItemId;
 
-                                <div className="min-w-0 flex-1">
+                            return (
+                                <div
+                                    key={itemId}
+                                    className="flex items-center gap-3"
+                                >
+                                    {image ? (
+                                        <img
+                                            src={image}
+                                            alt={item.name}
+                                            className="w-16 h-16 rounded-lg object-cover"
+                                        />
+                                    ) : (
+                                        <div className="w-16 h-16 rounded-lg bg-[#f8f6ef] flex items-center justify-center text-2xl">
+                                            🍽️
+                                        </div>
+                                    )}
 
-                                    <p className="truncate text-sm font-semibold text-[#074d86]">
-                                        {item.name}
+                                    <div className="flex-1 min-w-0">
+                                        <h3 className="font-semibold text-[#073f70] truncate">
+                                            {item.name}
+                                        </h3>
+
+                                        <p className="text-sm text-gray-500">
+                                            Quantity: {item.quantity}
+                                        </p>
+                                    </div>
+
+                                    <p className="font-semibold text-[#073f70] whitespace-nowrap">
+                                        $
+                                        {(
+                                            Number(item.price) *
+                                            Number(item.quantity)
+                                        ).toFixed(2)}
                                     </p>
-
-                                    <p className="text-xs text-[#4780a0]">
-                                        Quantity: {item.quantity}
-                                    </p>
-
                                 </div>
-
-                                <p className="text-sm font-semibold text-[#074d86]">
-                                    ${(Number(item.price) * item.quantity).toFixed(2)}
-                                </p>
-
-                            </div>
-                        ))}
-
+                            );
+                        })}
                     </div>
 
-                    {/* Price Summary */}
-                    <div className="mt-6 space-y-3 border-t border-[#073f7015] pt-5 text-sm text-[#4780a0]">
-
-                        <div className="flex justify-between">
+                    <div className="border-t border-gray-200 mt-6 pt-5 space-y-3">
+                        <div className="flex justify-between text-gray-600">
                             <span>Subtotal</span>
-                            <span>${total.toFixed(2)}</span>
+                            <span>${subtotal.toFixed(2)}</span>
                         </div>
 
-                        <div className="flex justify-between">
+                        <div className="flex justify-between text-gray-600">
                             <span>Delivery Fee</span>
 
                             <span>
-                                {deliveryFee
-                                    ? `$${deliveryFee.toFixed(2)}`
+                                {orderType === "Delivery"
+                                    ? `$${DELIVERY_FEE.toFixed(2)}`
                                     : "Free"}
                             </span>
                         </div>
 
-                        <div className="flex items-center justify-between border-t border-[#073f7015] pt-4 text-lg font-bold text-[#074d86]">
-                            <span>Total</span>
-                            <span>${finalTotal.toFixed(2)}</span>
-                        </div>
+                        <div className="border-t border-gray-200 pt-4 flex justify-between items-center">
+                            <span className="text-lg font-bold text-[#073f70]">
+                                Total
+                            </span>
 
+                            <span className="text-2xl font-bold text-[#073f70]">
+                                ${finalTotal.toFixed(2)}
+                            </span>
+                        </div>
                     </div>
 
-                    {/* Error Message */}
                     {error && (
-                        <p className="mt-5 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+                        <div className="mt-5 bg-red-50 border border-red-200 text-red-700 rounded-lg p-3 text-sm">
                             {error}
-                        </p>
+                        </div>
                     )}
 
-                    {/* Submit Button */}
                     <button
                         type="submit"
                         disabled={submitting}
-                        className="mt-6 w-full rounded-xl bg-[#073f70] px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-[#0a568f] disabled:cursor-not-allowed disabled:opacity-60"
+                        className="w-full mt-6 bg-[#073f70] hover:bg-[#052f55] disabled:opacity-60 disabled:cursor-not-allowed text-white py-3.5 rounded-lg font-semibold transition"
                     >
-                        {submitting
-                            ? "Placing Order..."
-                            : "Place Order"}
+                        {submitting ? "Placing Order..." : "Place Order"}
                     </button>
 
+                    <p className="text-xs text-gray-400 text-center mt-4">
+                        By placing your order, you confirm your order details.
+                    </p>
                 </aside>
 
             </form>
+
+            {/* Custom Input Styling */}
+            <style>{`
+                .checkout-input {
+                    width: 100%;
+                    border: 1px solid #d1d5db;
+                    border-radius: 9px;
+                    padding: 12px 16px;
+                    outline: none;
+                    background-color: #fffdf8;
+                    color: #073f70;
+                    font-size: 14px;
+                    transition: all 0.2s ease;
+                }
+
+                .checkout-input::placeholder {
+                    color: #9ca3af;
+                }
+
+                .checkout-input:hover {
+                    border-color: #4780a0;
+                }
+
+                .checkout-input:focus {
+                    border-color: #073f70;
+                    box-shadow: 0 0 0 3px rgba(7, 63, 112, 0.10);
+                    background-color: #ffffff;
+                }
+
+                /* Date and Time Inputs */
+                .checkout-date-input {
+                    color-scheme: light;
+                    cursor: pointer;
+                    min-height: 46px;
+                    accent-color: #073f70;
+                }
+
+                .checkout-date-input::-webkit-calendar-picker-indicator {
+                    cursor: pointer;
+                    opacity: 0.8;
+                    filter: invert(19%) sepia(35%) saturate(1914%)
+                        hue-rotate(174deg) brightness(91%) contrast(95%);
+                    transition: opacity 0.2s ease;
+                }
+
+                .checkout-date-input::-webkit-calendar-picker-indicator:hover {
+                    opacity: 1;
+                }
+
+                .checkout-date-input::-webkit-datetime-edit {
+                    color: #073f70;
+                }
+
+                .checkout-date-input::-webkit-datetime-edit-fields-wrapper {
+                    padding: 0;
+                }
+
+                .checkout-date-input::-webkit-datetime-edit-text {
+                    color: #4780a0;
+                    padding: 0 3px;
+                }
+
+                .checkout-date-input::-webkit-datetime-edit-month-field,
+                .checkout-date-input::-webkit-datetime-edit-day-field,
+                .checkout-date-input::-webkit-datetime-edit-year-field,
+                .checkout-date-input::-webkit-datetime-edit-hour-field,
+                .checkout-date-input::-webkit-datetime-edit-minute-field {
+                    color: #073f70;
+                }
+
+                .checkout-date-input::-webkit-datetime-edit-month-field:focus,
+                .checkout-date-input::-webkit-datetime-edit-day-field:focus,
+                .checkout-date-input::-webkit-datetime-edit-year-field:focus,
+                .checkout-date-input::-webkit-datetime-edit-hour-field:focus,
+                .checkout-date-input::-webkit-datetime-edit-minute-field:focus {
+                    background-color: #073f70;
+                    color: white;
+                    border-radius: 3px;
+                }
+            `}</style>
         </div>
     );
 }

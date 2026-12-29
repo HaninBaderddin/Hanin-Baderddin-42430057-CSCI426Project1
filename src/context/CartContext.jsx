@@ -1,87 +1,221 @@
+
 import { createContext, useContext, useEffect, useState } from "react";
 
-const CartContext = createContext(null); //the context we will use to share cart information across components.
-const CART_STORAGE_KEY = "salt-cart-items"; //This constant defines the key used to store cart items in localStorage.
+const CartContext = createContext(null);
 
+const API_URL = "http://localhost:5002";
+const CART_STORAGE_KEY = "salt-cart-items";
 
-//This function is responsible for retrieving the previously saved cart items from localStorage.
+// Read previously saved items in case we need to migrate them.
 const readStoredCart = () => {
-    try {//Try to retrieve the saved cart
-        const storedCart = localStorage.getItem(CART_STORAGE_KEY); //localStorage.getItem() retrieves data using the specified key. it looks for the data stored under "salt-cart-items".
+    try {
+        const storedCart = localStorage.getItem(CART_STORAGE_KEY);
         const parsedCart = storedCart ? JSON.parse(storedCart) : [];
-        return Array.isArray(parsedCart) ? parsedCart : []; //Convert the saved data into a JavaScript array
+        return Array.isArray(parsedCart) ? parsedCart : [];
     } catch {
-        return []; //empty array Because when a customer visits the website for the first time, their cart should start empty.
+        return [];
     }
 };
 
+// Make requests to the backend and include the session cookie.
+const apiRequest = async (url, options = {}) => {
+    const response = await fetch(`${API_URL}${url}`, {
+        ...options,
+        credentials: "include",
+        headers: {
+            "Content-Type": "application/json",
+            ...options.headers,
+        },
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+        throw new Error(data.error || data.message || "Cart request failed.");
+    }
+
+    return data;
+};
+
 export const CartProvider = ({ children }) => {
-    const [cartItems, setCartItems] = useState(readStoredCart);
+    const [cartItems, setCartItems] = useState([]);
     const [notification, setNotification] = useState(null);
+    const [loading, setLoading] = useState(true);
 
+    // Get the cart from the backend session.
+    const fetchCart = async () => {
+        const data = await apiRequest("/cart");
+
+        const items = data.items || [];
+
+        setCartItems(items);
+        localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
+
+        return items;
+    };
+
+    // Load the backend cart when the application starts.
     useEffect(() => {
-        localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cartItems));
-    }, [cartItems]); //responsible for automatically saving the cart items in localStorage whenever the cart changes.
+        const initializeCart = async () => {
+            try {
+                const data = await apiRequest("/cart");
+                let items = data.items || [];
 
+                // Migrate old localStorage items if the backend cart is empty.
+                if (items.length === 0) {
+                    const oldItems = readStoredCart();
 
-    //This function is responsible for adding items to the customer's cart.
-    //  It also checks whether the item already exists in the cart. If it does, it increases its quantity instead of adding a duplicate item.
-    const addToCart = (menuItem, quantity = 1) => { //quantity = 1: The number of items to add. If no quantity is provided, the default is 1.
-        const id = menuItem.id ?? menuItem.name; //If menuItem.id exists and is not null or undefined, it uses that ID. Otherwise, it uses menuItem.name as the ID.
-        const amount = Math.max(1, Number(quantity) || 1); //This line ensures that the quantity is a valid number of at least 1.
+                    for (const item of oldItems) {
+                        const menuItemId = Number(item.id);
+                        const quantity = Number(item.quantity);
 
-        setCartItems((items) => {
-            const existingItem = items.find((item) => item.id === id); //Check whether the item already exists
+                        if (
+                            Number.isInteger(menuItemId) &&
+                            menuItemId > 0 &&
+                            Number.isInteger(quantity) &&
+                            quantity > 0
+                        ) {
+                            await apiRequest("/cart/items", {
+                                method: "POST",
+                                body: JSON.stringify({
+                                    menuItemId,
+                                    quantity,
+                                }),
+                            });
+                        }
+                    }
 
-            if (existingItem) {
-                return items.map((item) =>
-                    item.id === id
-                        ? { ...item, quantity: item.quantity + amount }
-                        : item
-                );//If the item already exists, we don't add it again. Instead, we use map() to create a new array and increase its quantity.
+                    if (oldItems.length > 0) {
+                        items = await fetchCart();
+                    }
+                }
+
+                setCartItems(items);
+                localStorage.setItem(
+                    CART_STORAGE_KEY,
+                    JSON.stringify(items)
+                );
+
+            } catch (error) {
+                console.error("INITIAL CART ERROR:", error);
+                setNotification({
+                    id: Date.now(),
+                    message: error.message,
+                    type: "error",
+                });
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        initializeCart();
+    }, []);
+
+    // Add an item to the backend cart.
+    const addToCart = async (menuItem, quantity = 1) => {
+        try {
+            await apiRequest("/cart/items", {
+                method: "POST",
+                body: JSON.stringify({
+                    menuItemId: Number(menuItem.id),
+                    quantity: Math.max(1, Number(quantity) || 1),
+                }),
+            });
+
+            await fetchCart();
+
+            setNotification({
+                id: Date.now(),
+                message: `${menuItem.name} added to your cart.`,
+                type: "success",
+            });
+
+        } catch (error) {
+            console.error("ADD TO CART ERROR:", error);
+
+            setNotification({
+                id: Date.now(),
+                message: error.message,
+                type: "error",
+            });
+        }
+    };
+
+    // Update an item's quantity.
+    const updateQuantity = async (id, quantity) => {
+        try {
+            const amount = Number(quantity);
+
+            if (amount <= 0) {
+                await removeFromCart(id);
+                return;
             }
 
-            return [...items, { ...menuItem, id, quantity: amount }];
-        });
-        setNotification({ id: Date.now(), message: `${menuItem.name} added to your cart.`, type: "success" });
+            await apiRequest(`/cart/items/${id}`, {
+                method: "PATCH",
+                body: JSON.stringify({ quantity: amount }),
+            });
+
+            await fetchCart();
+
+        } catch (error) {
+            console.error("UPDATE CART ERROR:", error);
+            showNotification(error.message, "error");
+        }
     };
 
-    const updateQuantity = (id, quantity) => {
-        const amount = Number(quantity) || 0; //Convert the quantity into a number
-        setCartItems((items) =>
-            amount <= 0
-                ? items.filter((item) => item.id !== id)
-                : items.map((item) =>
-                    item.id === id ? { ...item, quantity: amount } : item
-                )
-        );
-        /* it checks whether the quantity is zero or negative. 
-        If it is, we use the filter method to remove the item from the cart.
-        Otherwise, we use the map method to find the matching item and update its quantity while keeping the other items unchanged."*/
+    // Remove one item.
+    const removeFromCart = async (id) => {
+        try {
+            await apiRequest(`/cart/items/${id}`, {
+                method: "DELETE",
+            });
+
+            await fetchCart();
+
+            setNotification({
+                id: Date.now(),
+                message: "Item removed from your cart.",
+                type: "info",
+            });
+
+        } catch (error) {
+            console.error("REMOVE CART ITEM ERROR:", error);
+            showNotification(error.message, "error");
+        }
     };
 
-    const removeFromCart = (id) => {
-        setCartItems((items) => {
-            const removedItem = items.find((item) => item.id === id);
-            if (removedItem) {
-                setNotification({ id: Date.now(), message: `${removedItem.name} removed from your cart.`, type: "info" });
-            }
-            return items.filter((item) => item.id !== id);
-        });
+    // Clear the entire cart.
+    const clearCart = async () => {
+        try {
+            await apiRequest("/cart", {
+                method: "DELETE",
+            });
+
+            await fetchCart();
+
+        } catch (error) {
+            console.error("CLEAR CART ERROR:", error);
+            showNotification(error.message, "error");
+        }
     };
 
-    const clearCart = () => setCartItems([]);
-
-
-    //This function is responsible for displaying notifications to the customer or administrator.
-    //  It allows us to show a success message, an error message, or clear an existing notification.
     const showNotification = (message, type = "success") => {
-        setNotification(message ? { id: Date.now(), message, type } : null);
+        setNotification(
+            message
+                ? { id: Date.now(), message, type }
+                : null
+        );
     };
 
-    const itemCount = cartItems.reduce((count, item) => count + item.quantity, 0);
+    const itemCount = cartItems.reduce(
+        (count, item) => count + Number(item.quantity || 0),
+        0
+    );
+
     const total = cartItems.reduce(
-        (sum, item) => sum + Number(item.price) * item.quantity,
+        (sum, item) =>
+            sum + Number(item.price || 0) * Number(item.quantity || 0),
         0
     );
 
@@ -89,15 +223,21 @@ export const CartProvider = ({ children }) => {
         cartItems,
         itemCount,
         total,
+        loading,
         addToCart,
         updateQuantity,
         removeFromCart,
         clearCart,
         notification,
         showNotification,
+        fetchCart,
     };
 
-    return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
+    return (
+        <CartContext.Provider value={value}>
+            {children}
+        </CartContext.Provider>
+    );
 };
 
 export const useCart = () => {
