@@ -7,8 +7,17 @@ export const LoginPage = () => {
 
     const [usernameInput, setUsernameInput] = useState("");
     const [passwordInput, setPasswordInput] = useState("");
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState("");
 
-    const handleLogin = async () => {
+    const handleLogin = async (event) => {
+        event.preventDefault();
+
+        if (loading) return;
+
+        setLoading(true);
+        setError("");
+
         try {
             const response = await fetch("http://localhost:5002/login", {
                 method: "POST",
@@ -17,24 +26,53 @@ export const LoginPage = () => {
                 },
                 credentials: "include",
                 body: JSON.stringify({
-                    username: usernameInput,
+                    username: usernameInput.trim(),
                     password: passwordInput
                 })
             });
 
             const data = await response.json();
 
-            if (response.ok) {
-                setUsernameInput("");
-                setPasswordInput("");
-                navigate("/admin");
-            } else {
-                alert(data.message);
+            if (!response.ok) {
+                setError(data.message || "Invalid username or password.");
+                return;
+            }
+
+            setUsernameInput("");
+            setPasswordInput("");
+
+            // Redirect according to the employee's database role.
+            switch (data.employee.role) {
+                case "Manager":
+                    navigate("/admin");
+                    break;
+
+                case "Chef":
+                    navigate("/chef");
+                    break;
+
+                case "Cashier":
+                    navigate("/cashier");
+                    break;
+
+                case "Waiter":
+                    navigate("/waiter");
+                    break;
+
+                case "Delivery Driver":
+                    navigate("/delivery");
+                    break;
+
+                default:
+                    setError("Your account does not have a valid role.");
+                    break;
             }
 
         } catch (error) {
             console.error("Login error:", error);
-            alert("Unable to connect to the server");
+            setError("Unable to connect to the server. Please try again.");
+        } finally {
+            setLoading(false);
         }
     };
 
@@ -46,63 +84,76 @@ export const LoginPage = () => {
                 {/* Logo */}
                 <div className="mb-3 flex justify-center">
                     <img
-    src="https://i.postimg.cc/Kj3zVJ4Y/Salt-logo1.png"
-    alt="SALT"
-    className="h-40 w-auto object-contain"
-/>
+                        src="https://i.postimg.cc/Kj3zVJ4Y/Salt-logo1.png"
+                        alt="SALT"
+                        className="h-40 w-auto object-contain"
+                    />
                 </div>
 
                 {/* Heading */}
                 <div className="mb-5 text-center">
                     <h1 className="text-2xl font-semibold tracking-wide text-[#073f70]">
-                        Admin Access
+                        Staff Login
                     </h1>
 
                     <p className="mt-1 text-sm text-[#073f7080]">
-                        Sign in to manage your restaurant
+                        Sign in to access your SALT workspace
                     </p>
                 </div>
 
-                {/* Username */}
-                <div className="mb-4">
-                    <label className="mb-2 block text-sm font-medium text-[#073f70]">
-                        Username
-                    </label>
+                <form onSubmit={handleLogin}>
 
-                    <input
-                        type="text"
-                        placeholder="Enter your username"
-                        value={usernameInput}
-                        onChange={(e) => setUsernameInput(e.target.value)}
-                        className="w-full rounded-lg border border-[#073f7025] bg-[#fffdf8] px-4 py-2.5 text-sm text-[#073f70] outline-none transition placeholder:text-[#073f7060] focus:border-[#073f70] focus:ring-2 focus:ring-[#073f7015]"
-                    />
-                </div>
+                    {/* Username */}
+                    <div className="mb-4">
+                        <label className="mb-2 block text-sm font-medium text-[#073f70]">
+                            Username
+                        </label>
 
-                {/* Password */}
-                <div className="mb-5">
-                    <label className="mb-2 block text-sm font-medium text-[#073f70]">
-                        Password
-                    </label>
+                        <input
+                            type="text"
+                            placeholder="Enter your username"
+                            value={usernameInput}
+                            onChange={(e) => setUsernameInput(e.target.value)}
+                            autoComplete="username"
+                            required
+                            className="w-full rounded-lg border border-[#073f7025] bg-[#fffdf8] px-4 py-2.5 text-sm text-[#073f70] outline-none transition placeholder:text-[#073f7060] focus:border-[#073f70] focus:ring-2 focus:ring-[#073f7015]"
+                        />
+                    </div>
 
-                    <input
-                        type="password"
-                        placeholder="Enter your password"
-                        value={passwordInput}
-                        onChange={(e) => setPasswordInput(e.target.value)}
-                        onKeyDown={(e) => {
-                            if (e.key === "Enter") handleLogin();
-                        }}
-                        className="w-full rounded-lg border border-[#073f7025] bg-[#fffdf8] px-4 py-2.5 text-sm text-[#073f70] outline-none transition placeholder:text-[#073f7060] focus:border-[#073f70] focus:ring-2 focus:ring-[#073f7015]"
-                    />
-                </div>
+                    {/* Password */}
+                    <div className="mb-5">
+                        <label className="mb-2 block text-sm font-medium text-[#073f70]">
+                            Password
+                        </label>
 
-                {/* Login Button */}
-                <button
-                    onClick={handleLogin}
-                    className="w-full rounded-lg bg-[#073f70] px-4 py-2.5 text-sm font-medium text-white transition duration-200 hover:bg-[#052f54] active:scale-[0.99]"
-                >
-                    Login
-                </button>
+                        <input
+                            type="password"
+                            placeholder="Enter your password"
+                            value={passwordInput}
+                            onChange={(e) => setPasswordInput(e.target.value)}
+                            autoComplete="current-password"
+                            required
+                            className="w-full rounded-lg border border-[#073f7025] bg-[#fffdf8] px-4 py-2.5 text-sm text-[#073f70] outline-none transition placeholder:text-[#073f7060] focus:border-[#073f70] focus:ring-2 focus:ring-[#073f7015]"
+                        />
+                    </div>
+
+                    {/* Error Message */}
+                    {error && (
+                        <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                            {error}
+                        </div>
+                    )}
+
+                    {/* Login Button */}
+                    <button
+                        type="submit"
+                        disabled={loading}
+                        className="w-full rounded-lg bg-[#073f70] px-4 py-2.5 text-sm font-medium text-white transition duration-200 hover:bg-[#052f54] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                        {loading ? "Signing in..." : "Login"}
+                    </button>
+
+                </form>
 
                 {/* Footer */}
                 <p className="mt-4 text-center text-xs text-[#073f7070]">

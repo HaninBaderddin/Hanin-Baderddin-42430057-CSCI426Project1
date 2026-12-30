@@ -19,6 +19,10 @@ import { Home } from './Pages/Home';
 import { Layout } from './Components/Layout';
 import { Cart } from './Pages/Cart';
 import Checkout from './Pages/Checkout';
+import ChefDashboard from "./Chef/ChefDashboard";
+import CashierDashboard from "./Cashier/CashierDashboard";
+import DeliveryDashboard from "./Delivery/DeliveryDashboard";
+import WaiterDashboard from "./Waiter/WaiterDashboard";
 
 function AdminProviders({ children }) {
     return (
@@ -51,6 +55,39 @@ function App() {
                                             <AdminProviders>
                                                 <AdminPanel />
                                             </AdminProviders>
+                                        </ProtectedRoute>
+                                    }
+                                />
+                                <Route
+                                    path="/chef"
+                                    element={
+                                        <ProtectedRoute allowedRoles={["Chef"]}>
+                                            <ChefDashboard />
+                                        </ProtectedRoute>
+                                    }
+                                />
+                                <Route
+                                    path="/cashier"
+                                    element={
+                                        <ProtectedRoute allowedRoles={["Cashier"]}>
+                                            <CashierDashboard />
+                                        </ProtectedRoute>
+                                    }
+                                />
+                                <Route
+                                    path="/delivery"
+                                    element={
+                                        <ProtectedRoute allowedRoles={["Delivery Driver"]}>
+                                            <DeliveryDashboard />
+                                        </ProtectedRoute>
+                                    }
+                                />
+
+                                <Route
+                                    path="/waiter"
+                                    element={
+                                        <ProtectedRoute allowedRoles={["Waiter"]}>
+                                            <WaiterDashboard />
                                         </ProtectedRoute>
                                     }
                                 />

@@ -14,6 +14,8 @@ import {
     UserRound,
     CreditCard,
     ChevronDown,
+    History,
+    KeyRound,
 } from "lucide-react";
 
 // Header, main layout and sidebar
@@ -53,6 +55,14 @@ const AdminPanel = () => {
 
         if (activeSection === "payments") {
             return <PaymentSection />;
+        }
+
+        if (activeSection === "staffAccounts") {
+            return <StaffAccountsSection />;
+        }
+
+        if (activeSection === "history") {
+            return <OrderHistorySection />;
         }
     };
 
@@ -108,6 +118,13 @@ const AdminPanel = () => {
                         />
 
                         <SidebarButton
+                            icon={<KeyRound size={19} />}
+                            label="Staff Accounts"
+                            active={activeSection === "staffAccounts"}
+                            onClick={() => setActiveSection("staffAccounts")}
+                        />
+
+                        <SidebarButton
                             icon={<Utensils size={19} />}
                             label="Restaurant"
                             active={activeSection === "restaurant"}
@@ -135,24 +152,31 @@ const AdminPanel = () => {
                             onClick={() => setActiveSection("payments")}
                         />
 
+                        <SidebarButton
+                            icon={<History size={19} />}
+                            label="Order History"
+                            active={activeSection === "history"}
+                            onClick={() => setActiveSection("history")}
+                        />
+
 
                     </nav>
 
                     <button
-    onClick={handleLogout}
-    className="mt-auto group flex items-center w-full gap-3
+                        onClick={handleLogout}
+                        className="mt-auto group flex items-center w-full gap-3
                px-4 py-3.5 rounded-xl
                text-gray-500 font-medium text-sm
                hover:bg-red-50 hover:text-red-600
                transition-all duration-200"
->
-    <LogOut
-        size={20}
-        className="text-gray-400 group-hover:text-red-600
+                    >
+                        <LogOut
+                            size={20}
+                            className="text-gray-400 group-hover:text-red-600
                    transition-colors duration-200"
-    />
-    <span>Log out</span>
-</button>
+                        />
+                        <span>Log out</span>
+                    </button>
 
 
                 </aside>
@@ -3708,7 +3732,7 @@ const PaymentSection = () => {
                 ? String(payment.payment_date).slice(0, 10)
                 : "",
             payment_method: payment.payment_method ?? "cash",
-            status: payment.status ?? "paid",
+            status: payment.status ?? "Pending",
         });
     };
 
@@ -4014,13 +4038,8 @@ const PaymentSection = () => {
                                                         }
                                                         className="w-full rounded-md border border-[#073f7030] bg-white px-3 py-2 text-sm outline-none focus:border-[#073f70]"
                                                     >
-                                                        <option value="paid">
-                                                            Paid
-                                                        </option>
-
-                                                        <option value="pending">
-                                                            Pending
-                                                        </option>
+                                                        <option value="Paid">Paid</option>
+                                                        <option value="Pending">Pending</option>
                                                     </select>
                                                 ) : (
                                                     <span className="text-sm text-[#073f70]">
@@ -4385,5 +4404,588 @@ const PlaceholderTable = ({ columns }) => {
         </div>
     );
 };
+
+
+const StaffAccountsSection = () => {
+    const [accounts, setAccounts] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [busy, setBusy] = useState(false);
+    const [search, setSearch] = useState("");
+    const [roleFilter, setRoleFilter] = useState("All");
+    const [modal, setModal] = useState(null);
+    const [form, setForm] = useState({
+        employeeId: "",
+        username: "",
+        password: ""
+    });
+    const [notice, setNotice] = useState(null);
+
+    const API = "http://localhost:5002";
+
+    const loadAccounts = async () => {
+        try {
+            setLoading(true);
+            const response = await fetch(`${API}/admin/staff-accounts`, {
+                credentials: "include"
+            });
+
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.message);
+
+            setAccounts(data);
+        } catch (error) {
+            setNotice({ type: "error", text: error.message || "Could not load staff accounts." });
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        loadAccounts();
+    }, []);
+
+    const showNotice = (type, text) => setNotice({ type, text });
+
+    const openCreate = (employee) => {
+        setForm({
+            employeeId: String(employee.employee_id),
+            username: "",
+            password: ""
+        });
+        setModal({ type: "create", employee });
+    };
+
+    const openReset = (employee) => {
+        setForm({ employeeId: String(employee.employee_id), username: "", password: "" });
+        setModal({ type: "reset", employee });
+    };
+
+    const openEditUsername = (employee) => {
+        setForm({
+            employeeId: String(employee.employee_id),
+            username: employee.username || "",
+            password: ""
+        });
+        setModal({ type: "username", employee });
+    };
+
+    const submitForm = async (event) => {
+        event.preventDefault();
+        setBusy(true);
+
+        try {
+            const isCreate = modal.type === "create";
+            const isUsername = modal.type === "username";
+
+            const response = await fetch(
+                isCreate
+                    ? `${API}/admin/staff-accounts`
+                    : isUsername
+                        ? `${API}/admin/staff-accounts/${form.employeeId}/username`
+                        : `${API}/admin/staff-accounts/${form.employeeId}/password`,
+                {
+                    method: isCreate ? "POST" : "PATCH",
+                    credentials: "include",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(
+                        isCreate
+                            ? {
+                                employeeId: Number(form.employeeId),
+                                username: form.username.trim(),
+                                password: form.password
+                            }
+                            : isUsername
+                                ? { newUsername: form.username.trim() }
+                                : { newPassword: form.password }
+                    )
+                }
+            );
+
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.message);
+
+            setModal(null);
+            showNotice("success", data.message);
+            await loadAccounts();
+        } catch (error) {
+            showNotice("error", error.message || "Operation failed.");
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const toggleStatus = async (employee) => {
+        const nextStatus = !employee.is_active;
+
+        if (!window.confirm(
+            `${nextStatus ? "Enable" : "Disable"} ${employee.first_name}'s account?`
+        )) return;
+
+        try {
+            const response = await fetch(
+                `${API}/admin/staff-accounts/${employee.employee_id}/status`,
+                {
+                    method: "PATCH",
+                    credentials: "include",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ is_active: nextStatus })
+                }
+            );
+
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.message);
+
+            showNotice("success", data.message);
+            await loadAccounts();
+        } catch (error) {
+            showNotice("error", error.message || "Could not update account.");
+        }
+    };
+
+    const roles = ["All", ...new Set(accounts.map(a => a.role))];
+
+    const filteredAccounts = accounts.filter(account => {
+        const fullName = `${account.first_name} ${account.last_name}`.toLowerCase();
+        const matchesSearch =
+            fullName.includes(search.toLowerCase()) ||
+            (account.username || "").toLowerCase().includes(search.toLowerCase());
+
+        return matchesSearch &&
+            (roleFilter === "All" || account.role === roleFilter);
+    });
+
+    const activeCount = accounts.filter(a => a.is_active).length;
+    const accountCount = accounts.filter(a => a.account_id !== null).length;
+    const pendingCount = accounts.length - accountCount;
+
+    const inputClass =
+        "w-full rounded-lg border border-[#073f7020] bg-[#fffdf8] px-4 py-3 text-sm text-[#073f70] outline-none focus:border-[#074d86]";
+
+    return (
+        <section className="space-y-7">
+
+            <div>
+                <p className="text-xs font-medium uppercase tracking-[0.2em] text-[#073f7070]">
+                    Administration
+                </p>
+                <h1 className="mt-1 text-3xl font-semibold text-[#073f70]">
+                    Staff Accounts
+                </h1>
+                <p className="mt-2 text-sm text-[#073f7080]">
+                    Manage staff login credentials and account access.
+                </p>
+            </div>
+
+            {notice && (
+                <div className={`rounded-lg border px-4 py-3 text-sm ${notice.type === "error"
+                    ? "border-red-200 bg-red-50 text-red-700"
+                    : "border-green-200 bg-green-50 text-green-800"
+                    }`}>
+                    {notice.text}
+                </div>
+            )}
+
+            {/* Summary cards */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                {[
+                    { label: "Total Employees", value: accounts.length },
+                    { label: "Active Accounts", value: activeCount },
+                    { label: "Accounts Not Created", value: pendingCount }
+                ].map((item) => (
+                    <div key={item.label}
+                        className="rounded-xl border border-[#073f7015] bg-white p-5 shadow-sm">
+                        <p className="text-sm text-[#073f7080]">{item.label}</p>
+                        <p className="mt-2 text-3xl font-semibold text-[#073f70]">
+                            {item.value}
+                        </p>
+                    </div>
+                ))}
+            </div>
+
+            {/* Staff list */}
+            <div className="rounded-xl border border-[#073f7015] bg-white p-6 shadow-sm">
+
+                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                    <div>
+                        <h2 className="text-lg font-semibold text-[#073f70]">
+                            Staff Directory
+                        </h2>
+                        <p className="mt-1 text-sm text-[#073f7070]">
+                            Create and manage employee login accounts.
+                        </p>
+                    </div>
+
+                    <button
+                        onClick={loadAccounts}
+                        className="rounded-lg border border-[#073f7020] px-4 py-2 text-sm font-medium text-[#074d86] hover:bg-[#073f7008]"
+                    >
+                        Refresh
+                    </button>
+                </div>
+
+                {/* Search and filter */}
+                <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+                    <input
+                        type="search"
+                        placeholder="Search name or username..."
+                        value={search}
+                        onChange={e => setSearch(e.target.value)}
+                        className={inputClass}
+                    />
+
+                    <select
+                        value={roleFilter}
+                        onChange={e => setRoleFilter(e.target.value)}
+                        className={`${inputClass} sm:max-w-52`}
+                    >
+                        {roles.map(role => (
+                            <option key={role} value={role}>{role}</option>
+                        ))}
+                    </select>
+                </div>
+
+                {loading ? (
+                    <p className="py-12 text-center text-sm text-[#073f7080]">
+                        Loading staff accounts...
+                    </p>
+                ) : (
+                    <div className="mt-5 overflow-x-auto">
+                        <table className="w-full min-w-[750px] text-left">
+                            <thead>
+                                <tr className="border-b border-[#073f7015] bg-[#f8f6ef]">
+                                    {["Employee", "Role", "Username", "Account Status", "Actions"].map(item => (
+                                        <th key={item}
+                                            className="px-4 py-4 text-xs font-semibold uppercase tracking-wide text-[#073f7080]">
+                                            {item}
+                                        </th>
+                                    ))}
+                                </tr>
+                            </thead>
+
+                            <tbody>
+                                {filteredAccounts.map(employee => (
+                                    <tr key={employee.employee_id}
+                                        className="border-b border-[#073f7010] last:border-0 hover:bg-[#fffdf8]">
+
+                                        <td className="px-4 py-4">
+                                            <p className="font-medium text-[#073f70]">
+                                                {employee.first_name} {employee.last_name}
+                                            </p>
+                                            <p className="mt-1 text-xs text-[#073f7070]">
+                                                ID #{employee.employee_id}
+                                            </p>
+                                        </td>
+
+                                        <td className="px-4 py-4 text-sm text-[#073f70]">
+                                            {employee.role}
+                                        </td>
+
+                                        <td className="px-4 py-4 text-sm text-[#073f70]">
+                                            {employee.username || "Not assigned"}
+                                        </td>
+
+                                        <td className="px-4 py-4">
+                                            {employee.account_id === null ? (
+                                                <span className="rounded-full bg-gray-100 px-3 py-1.5 text-xs font-medium text-gray-600">
+                                                    No account
+                                                </span>
+                                            ) : (
+                                                <span className={`rounded-full px-3 py-1.5 text-xs font-medium ${employee.is_active
+                                                    ? "bg-green-50 text-green-700"
+                                                    : "bg-red-50 text-red-700"
+                                                    }`}>
+                                                    {employee.is_active ? "Active" : "Disabled"}
+                                                </span>
+                                            )}
+                                        </td>
+
+                                        <td className="px-4 py-4">
+                                            {employee.account_id === null ? (
+                                                <button
+                                                    onClick={() => openCreate(employee)}
+                                                    className="rounded-lg bg-[#074d86] px-3 py-2 text-xs font-medium text-white hover:bg-[#073f70]"
+                                                >
+                                                    Create Account
+                                                </button>
+                                            ) : (
+                                                <div className="flex flex-wrap gap-2">
+                                                    <button
+                                                        onClick={() => toggleStatus(employee)}
+                                                        className="rounded-lg border border-[#073f7020] px-3 py-2 text-xs font-medium text-[#074d86] hover:bg-[#f8f6ef]"
+                                                    >
+                                                        {employee.is_active ? "Disable" : "Enable"}
+                                                    </button>
+                                                    <button
+                                                        onClick={() => openEditUsername(employee)}
+                                                        className="rounded-lg border border-[#073f7020] px-3 py-2 text-xs font-medium text-[#074d86] hover:bg-[#f8f6ef]"
+                                                    >
+                                                        Edit Username
+                                                    </button>
+                                                    <button
+                                                        onClick={() => openReset(employee)}
+                                                        className="rounded-lg border border-[#073f7020] px-3 py-2 text-xs font-medium text-[#074d86] hover:bg-[#f8f6ef]"
+                                                    >
+                                                        Reset Password
+                                                    </button>
+                                                </div>
+                                            )}
+                                        </td>
+                                    </tr>
+                                ))}
+
+                                {filteredAccounts.length === 0 && (
+                                    <tr>
+                                        <td colSpan="5" className="px-4 py-12 text-center text-sm text-[#073f7080]">
+                                            No matching employees found.
+                                        </td>
+                                    </tr>
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+            </div>
+
+            {/* Create account / reset password modal */}
+            {modal && (
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#073f7060] p-4">
+                    <div className="w-full max-w-md rounded-2xl bg-[#fffdf8] p-7 shadow-xl">
+
+                        <h2 className="text-xl font-semibold text-[#073f70]">
+                            {modal.type === "create"
+                                ? "Create Staff Account"
+                                : modal.type === "username"
+                                    ? "Edit Username"
+                                    : "Reset Password"}
+                        </h2>
+
+                        <p className="mt-2 text-sm text-[#073f7080]">
+                            {modal.employee.first_name} {modal.employee.last_name}
+                            {" · "}{modal.employee.role}
+                        </p>
+
+                        <form onSubmit={submitForm} className="mt-6 space-y-4">
+
+                            {(modal.type === "create" || modal.type === "username") && (
+                                <div>
+                                    <label className="mb-2 block text-sm font-medium text-[#073f70]">
+                                        Username
+                                    </label>
+                                    <input
+                                        required
+                                        maxLength={50}
+                                        value={form.username}
+                                        onChange={e => setForm({ ...form, username: e.target.value })}
+                                        className={inputClass}
+                                        placeholder="Enter username"
+                                    />
+                                </div>
+                            )}
+                            {modal.type !== "username" && (
+                                <div>
+                                    <label className="mb-2 block text-sm font-medium text-[#073f70]">
+                                        {modal.type === "create" ? "Temporary Password" : "New Password"}
+                                    </label>
+                                    <input
+                                        required
+                                        minLength={8}
+                                        type="password"
+                                        autoComplete="new-password"
+                                        value={form.password}
+                                        onChange={e => setForm({ ...form, password: e.target.value })}
+                                        className={inputClass}
+                                        placeholder="At least 8 characters"
+                                    />
+                                </div>)}
+
+                            <div className="flex justify-end gap-3 pt-3">
+                                <button
+                                    type="button"
+                                    onClick={() => setModal(null)}
+                                    className="rounded-lg border border-[#073f7020] px-4 py-2.5 text-sm text-[#074d86]"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    disabled={busy}
+                                    type="submit"
+                                    className="rounded-lg bg-[#074d86] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#073f70] disabled:opacity-50"
+                                >
+                                    {busy ? "Saving..." : "Confirm"}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+        </section>
+    );
+};
+
+// Order History Section
+const OrderHistorySection = () => {
+    const [history, setHistory] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+    const [search, setSearch] = useState("");
+
+    const getHistory = async () => {
+        try {
+            setLoading(true);
+            setError("");
+
+            const response = await fetch(
+                "http://localhost:5002/admin/order-history",
+                { credentials: "include" }
+            );
+
+            if (!response.ok) {
+                throw new Error("Failed to load order history.");
+            }
+
+            const data = await response.json();
+            setHistory(data);
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        getHistory();
+    }, []);
+
+    const filteredHistory = history.filter((item) => {
+        const employee =
+            `${item.first_name || ""} ${item.last_name || ""} ${item.username || ""}`;
+
+        return (
+            String(item.order_id).includes(search) ||
+            item.previous_status?.toLowerCase().includes(search.toLowerCase()) ||
+            item.new_status?.toLowerCase().includes(search.toLowerCase()) ||
+            employee.toLowerCase().includes(search.toLowerCase())
+        );
+    });
+
+    const formatDate = (date) =>
+        date ? new Date(date).toLocaleString() : "—";
+
+    return (
+        <section className="space-y-6">
+
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                <div>
+                    <h2 className="text-2xl font-semibold text-[#073f70]">
+                        Order History
+                    </h2>
+                    <p className="mt-1 text-sm text-[#073f7070]">
+                        Track every order status change and the employee responsible.
+                    </p>
+                </div>
+
+                <button
+                    onClick={getHistory}
+                    className="rounded-lg border border-[#073f7020] px-4 py-2 text-sm font-medium text-[#074d86] hover:bg-[#073f700d]"
+                >
+                    Refresh
+                </button>
+            </div>
+
+            <div className="rounded-xl border border-[#073f7015] bg-white p-5 shadow-sm">
+
+                <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                        <p className="text-sm text-[#073f7070]">
+                            Total recorded changes
+                        </p>
+                        <p className="text-2xl font-semibold text-[#073f70]">
+                            {history.length}
+                        </p>
+                    </div>
+
+                    <input
+                        type="text"
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        placeholder="Search order, status, or employee..."
+                        className="w-full rounded-lg border border-[#073f7020] px-4 py-2.5 text-sm outline-none focus:border-[#074d86] sm:max-w-sm"
+                    />
+                </div>
+
+                {loading ? (
+                    <p className="py-10 text-center text-sm text-[#073f7070]">
+                        Loading order history...
+                    </p>
+                ) : error ? (
+                    <p className="py-10 text-center text-sm text-red-600">
+                        {error}
+                    </p>
+                ) : filteredHistory.length === 0 ? (
+                    <p className="py-10 text-center text-sm text-[#073f7070]">
+                        No order history found.
+                    </p>
+                ) : (
+                    <div className="overflow-x-auto">
+                        <table className="w-full min-w-[750px]">
+                            <thead>
+                                <tr className="border-b border-[#073f7015]">
+                                    {[
+                                        "Order",
+                                        "Previous Status",
+                                        "New Status",
+                                        "Changed By",
+                                        "Date & Time",
+                                    ].map((heading) => (
+                                        <th
+                                            key={heading}
+                                            className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-[#073f7080]"
+                                        >
+                                            {heading}
+                                        </th>
+                                    ))}
+                                </tr>
+                            </thead>
+
+                            <tbody>
+                                {filteredHistory.map((item) => (
+                                    <tr
+                                        key={item.history_id}
+                                        className="border-b border-[#073f7010] hover:bg-[#fffdf8]"
+                                    >
+                                        <td className="px-4 py-4 text-sm font-semibold">
+                                            #{item.order_id}
+                                        </td>
+
+                                        <td className="px-4 py-4 text-sm text-[#073f7080]">
+                                            {item.previous_status || "—"}
+                                        </td>
+
+                                        <td className="px-4 py-4">
+                                            <span className="rounded-full bg-[#eaf2f8] px-3 py-1 text-xs font-medium text-[#074d86]">
+                                                {item.new_status}
+                                            </span>
+                                        </td>
+
+                                        <td className="px-4 py-4 text-sm">
+                                            {item.first_name
+                                                ? `${item.first_name} ${item.last_name}`
+                                                : item.username || "Unknown"}
+                                        </td>
+
+                                        <td className="px-4 py-4 text-sm text-[#073f7070]">
+                                            {formatDate(item.changed_at)}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+            </div>
+        </section>
+    );
+};
+
 
 export default AdminPanel;
