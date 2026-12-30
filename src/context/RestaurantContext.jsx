@@ -36,6 +36,28 @@ export const RestaurantProvider = ({ children }) => {
         }
     };
 
+    const uploadMenuImage = async (file) => {
+    const formData = new FormData();
+    formData.append("image", file);
+
+    const response = await fetch(
+        "http://localhost:5002/uploadMenuImage",
+        {
+            method: "POST",
+            credentials: "include",
+            body: formData
+        }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+        throw new Error(data.error || "Failed to upload image");
+    }
+
+    return data.filename;
+};
+
     const addMenuItem = async (menuItem) => {
         try {
             const response = await fetch(
@@ -402,6 +424,7 @@ export const RestaurantProvider = ({ children }) => {
                 addMenuItem,
                 editMenuItem,
                 deleteMenuItem,
+                uploadMenuImage,
 
                 // Categories
                 categories,

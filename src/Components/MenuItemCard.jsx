@@ -49,7 +49,11 @@ export const MenuItemCard = ({ menuItem, onAddToCart }) => {
                 {!isExpanded && (
                     <div className="h-[100px] w-[100px] shrink-0 overflow-hidden rounded-xl sm:h-[120px] sm:w-[120px]">
                         <img
-                            src={menuItem.image}
+                            src={
+                                menuItem.image?.startsWith("http")
+                                    ? menuItem.image
+                                    : `http://localhost:5002/uploads/menu-items/${menuItem.image}`
+                            }
                             alt={menuItem.name}
                             className="h-full w-full object-cover"
                         />
@@ -75,20 +79,18 @@ export const MenuItemCard = ({ menuItem, onAddToCart }) => {
 
                     <ChevronDown
                         size={20}
-                        className={`text-[#4780a0] transition-transform duration-300 ${
-                            isExpanded ? "rotate-180" : ""
-                        }`}
+                        className={`text-[#4780a0] transition-transform duration-300 ${isExpanded ? "rotate-180" : ""
+                            }`}
                     />
                 </div>
             </div>
 
             {/* Expanded Section */}
             <div
-                className={`grid transition-all duration-300 ease-out ${
-                    isExpanded
-                        ? "grid-rows-[1fr] opacity-100"
-                        : "grid-rows-[0fr] opacity-0"
-                }`}
+                className={`grid transition-all duration-300 ease-out ${isExpanded
+                    ? "grid-rows-[1fr] opacity-100"
+                    : "grid-rows-[0fr] opacity-0"
+                    }`}
             >
                 <div className="overflow-hidden">
                     <div className="border-t border-[#073f7015] px-4 pb-5 pt-4 text-left sm:px-5">
@@ -96,7 +98,11 @@ export const MenuItemCard = ({ menuItem, onAddToCart }) => {
                         {/* Large Image */}
                         <div className="mb-4 h-[220px] w-full overflow-hidden rounded-xl sm:h-[300px]">
                             <img
-                                src={menuItem.image}
+                                src={
+                                    menuItem.image?.startsWith("http")
+                                        ? menuItem.image
+                                        : `http://localhost:5002/uploads/menu-items/${menuItem.image}`
+                                }
                                 alt={menuItem.name}
                                 className="h-full w-full object-cover"
                             />

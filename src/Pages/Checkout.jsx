@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useCart } from "../context/CartContext";
 import {
@@ -26,6 +26,26 @@ export default function Checkout() {
     } = useCart();
 
     const [orderType, setOrderType] = useState("Dine-in");
+    const [tables, setTables] = useState([]);
+    const [loadingTables, setLoadingTables] = useState(true);
+
+    useEffect(() => {
+        const fetchTables = async () => {
+            try {
+                const response = await fetch(`${API_URL}/getAvailableTables`);
+                if (!response.ok) throw new Error("Failed to load tables");
+
+                const data = await response.json();
+                setTables(data);
+            } catch (error) {
+                console.error("FETCH TABLES ERROR:", error);
+            } finally {
+                setLoadingTables(false);
+            }
+        };
+
+        fetchTables();
+    }, []);
 
     const [formData, setFormData] = useState({
         tableNumber: "",
@@ -366,17 +386,23 @@ export default function Checkout() {
                                 Table Number
                             </label>
 
-                            <input
-                                type="text"
+                            <select
                                 name="tableNumber"
                                 value={formData.tableNumber}
                                 onChange={handleChange}
-                                min="1"
-                                step="1"
                                 required
-                                placeholder="Enter your table number"
                                 className="checkout-input"
-                            />
+                            >
+                                <option value="">
+                                    {loadingTables ? "Loading tables..." : "Choose a table"}
+                                </option>
+
+                                {tables.map((table) => (
+                                    <option key={table.id} value={table.id}>
+                                        {table.name} — {table.capacity} seats
+                                    </option>
+                                ))}
+                            </select>
                         </section>
                     )}
 

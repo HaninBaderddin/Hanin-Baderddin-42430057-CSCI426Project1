@@ -495,6 +495,7 @@ const RestaurantSection = () => {
         addMenuItem,
         editMenuItem,
         deleteMenuItem,
+        uploadMenuImage
     } = useRestaurant();
 
 
@@ -716,6 +717,10 @@ const RestaurantSection = () => {
 
     const handleAddMenuItem = async (e) => {
         e.preventDefault();
+        if (!newMenuItem.category_id) {
+    alert("Please select a valid category.");
+    return;
+}
 
         try {
             await addMenuItem({
@@ -1666,13 +1671,77 @@ const RestaurantSection = () => {
                             onChange={handleMenuItemChange}
                         />
 
-                        <FormInput
-                            label="Image URL"
-                            name="image"
-                            placeholder="Enter image URL"
-                            value={newMenuItem.image}
-                            onChange={handleMenuItemChange}
-                        />
+                        <div>
+                            <label className="mb-2 block text-sm font-medium text-[#073f70]">
+                                Image Filename
+                            </label>
+
+                            <input
+                                type="text"
+                                name="image"
+                                placeholder="Enter image filename or upload below"
+                                value={newMenuItem.image}
+                                onChange={handleMenuItemChange}
+                                className="w-full rounded-lg border border-gray-300 px-3 py-2"
+                            />
+
+                            <label
+                                htmlFor="menu-image-upload"
+                                onDragOver={(e) => e.preventDefault()}
+                                onDrop={async (e) => {
+                                    e.preventDefault();
+
+                                    const file = e.dataTransfer.files[0];
+                                    if (!file) return;
+
+                                    try {
+                                        const filename = await uploadMenuImage(file);
+
+                                        handleMenuItemChange({
+                                            target: {
+                                                name: "image",
+                                                value: filename
+                                            }
+                                        });
+                                    } catch (error) {
+                                        alert(error.message);
+                                    }
+                                }}
+                                className="mt-3 flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-gray-300 p-5 text-center"
+                            >
+                                <span className="text-sm font-medium text-[#073f70]">
+                                    Drag an image here or click to upload
+                                </span>
+                                <span className="mt-1 text-xs text-gray-500">
+                                    JPG, PNG or WEBP — maximum 5 MB
+                                </span>
+                            </label>
+
+                            <input
+                                id="menu-image-upload"
+                                type="file"
+                                accept="image/*"
+                                className="hidden"
+                                onChange={async (e) => {
+                                    const file = e.target.files[0];
+                                    if (!file) return;
+
+                                    try {
+                                        const filename = await uploadMenuImage(file);
+                                        handleMenuItemChange({
+                                            target: {
+                                                name: "image",
+                                                value: filename
+                                            }
+                                        });
+                                    } catch (error) {
+                                        alert(error.message);
+                                    }
+
+                                    e.target.value = "";
+                                }}
+                            />
+                        </div>
 
                         <FormInput
                             label="Description"
@@ -4291,7 +4360,14 @@ const FormInput = ({
 };
 
 
-const FormSelect = ({ label, placeholder, options }) => {
+const FormSelect = ({
+    label,
+    placeholder,
+    options,
+    name,
+    value,
+    onChange,
+}) => {
     return (
         <div>
             <label className="mb-2 block text-sm font-medium text-[#073f70]">
@@ -4300,34 +4376,21 @@ const FormSelect = ({ label, placeholder, options }) => {
 
             <div className="relative">
                 <select
-                    defaultValue=""
-                    className="w-full appearance-none rounded-lg border border-[#073f7020] bg-[#fffdf8] px-4 py-2.5 pr-12 text-sm text-[#073f70] outline-none transition focus:border-[#074d86] focus:ring-1 focus:ring-[#074d86]"
+                    name={name}
+                    value={value ?? ""}
+                    onChange={onChange}
+                    className="w-full appearance-none rounded-lg border border-[#073f7020] bg-[#fffdf8] px-4 py-2.5 pr-12 text-sm text-[#073f70]"
                 >
                     <option value="" disabled>
                         {placeholder}
                     </option>
-                    {options.map(([value, text]) => (
-                        <option key={value} value={value}>
-                            {text}
+
+                    {options.map(([optionValue, optionLabel]) => (
+                        <option key={optionValue} value={optionValue}>
+                            {optionLabel}
                         </option>
                     ))}
                 </select>
-
-                <div className="pointer-events-none absolute inset-y-0 right-4 flex items-center">
-                    <svg
-                        className="h-4 w-4 text-[#073f7080]"
-                        viewBox="0 0 20 20"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.8"
-                    >
-                        <path
-                            d="M5 7.5L10 12.5L15 7.5"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                        />
-                    </svg>
-                </div>
             </div>
         </div>
     );
