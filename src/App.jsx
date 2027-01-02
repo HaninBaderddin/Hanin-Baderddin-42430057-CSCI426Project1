@@ -23,6 +23,8 @@ import ChefDashboard from "./Chef/ChefDashboard";
 import CashierDashboard from "./Cashier/CashierDashboard";
 import DeliveryDashboard from "./Delivery/DeliveryDashboard";
 import WaiterDashboard from "./Waiter/WaiterDashboard";
+import { Feedback } from "./Pages/Feedback";
+import { AboutUs } from "./Pages/AboutUs";
 
 function AdminProviders({ children }) {
     return (
@@ -95,6 +97,8 @@ function App() {
                                 <Route path="/" element={<Home />} />
                                 <Route path="/cart" element={<Cart />} />
                                 <Route path="/checkout" element={<Checkout />} />
+                                <Route path="/feedback" element={<Feedback />} />
+                                <Route path="/about" element={<AboutUs />} />
                             </Route>
                         </Routes>
                     </CartProvider>

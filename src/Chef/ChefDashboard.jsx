@@ -171,13 +171,19 @@ const ChefDashboard = () => {
                                     <button
                                         onClick={() => updateStatus(
                                             order.order_id,
-                                            order.status === "Accepted" ? "Preparing" : "Ready"
+                                            order.status === "Accepted"
+                                                ? "Preparing"
+                                                : order.order_type?.toLowerCase() === "pickup"
+                                                    ? "Completed"
+                                                    : "Ready"
                                         )}
                                         className="mt-6 w-full rounded-lg bg-[#073f70] px-4 py-3 text-sm font-medium text-white hover:bg-[#052f54]"
                                     >
                                         {order.status === "Accepted"
                                             ? "Start Preparing"
-                                            : "Mark as Ready"}
+                                            : order.order_type?.toLowerCase() === "pickup"
+                                                ? "Mark as Completed"
+                                                : "Mark as Ready"}
                                     </button>
                                 </div>
                             ))}

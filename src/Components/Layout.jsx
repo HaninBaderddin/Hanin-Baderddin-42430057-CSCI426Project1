@@ -24,7 +24,7 @@ export const Layout = () => {
             {/* Header */}
 
             {/* Header */}
-            <header className="sticky top-0 z-40 h-[88px] shrink-0 bg-[#f8f6ef]">
+            <header className="sticky top-0 z-40 h-[88px] shrink-0 border-b border-[#073f7012] bg-[#fffdf8]">
 
                 <div className="relative mx-auto flex h-full max-w-7xl items-center justify-between px-6 sm:px-10">
 
@@ -66,7 +66,7 @@ export const Layout = () => {
             </main>
 
             {/* Footer */}
-            <footer className="bg-[#f8f6ef]">
+            <footer className="border-t border-[#073f7012] bg-[#fffdf8]">
 
                 <div className="mx-auto max-w-7xl px-6 py-9 sm:px-10">
 

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useEmployee } from "../context/EmployeeContext";
-import { LogOut } from "lucide-react";
+import { LogOut, Menu, X } from "lucide-react";
 import { useCustomer } from "../context/CustomerContext";
 import { usePayment } from "../context/PaymentContext";
 import { useOrder } from "../context/OrderContext";
@@ -22,6 +22,7 @@ import {
 const AdminPanel = () => {
     const navigate = useNavigate();
     const [activeSection, setActiveSection] = useState("employees");
+    const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
     const [showCompletedOrders, setShowCompletedOrders] = useState(false);
     const [showOrderDetails, setShowOrderDetails] = useState(null);
 
@@ -85,18 +86,34 @@ const AdminPanel = () => {
 
 
             <header className="fixed left-0 right-0 top-0 z-50 flex h-20 items-center justify-center border-b border-[#073f7015] bg-[#fffdf8]">
+
+                <button
+                    onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+                    className="absolute left-5 flex items-center justify-center rounded-lg p-2 text-[#073f70] hover:bg-[#073f7010] md:hidden"
+                    aria-label="Toggle menu"
+                >
+                    {isMobileMenuOpen ? <X size={25} /> : <Menu size={25} />}
+                </button>
+
                 <img
                     src="https://i.postimg.cc/Kj3zVJ4Y/Salt-logo1.png"
                     alt="SALT"
                     className="h-36 w-auto object-contain"
                 />
+
             </header>
 
 
             <div className="flex min-h-[calc(100vh-5rem)]">
+                {isMobileMenuOpen && (
+                    <div
+                        onClick={() => setIsMobileMenuOpen(false)}
+                        className="fixed inset-0 top-20 z-30 bg-black/40 md:hidden"
+                    />
+                )}
 
-
-                <aside className="fixed bottom-0 left-0 top-20 w-64 shrink-0 border-r border-[#073f7015] bg-[#f8f6ef] px-5 py-8">
+                <aside className={`fixed bottom-0 left-0 top-20 z-40 flex w-64 shrink-0 flex-col overflow-y-auto border-r border-[#073f7015] bg-[#f8f6ef] px-5 py-8 transition-transform duration-300 md:translate-x-0 ${isMobileMenuOpen ? "translate-x-0" : "-translate-x-full"
+                    }`}>
                     <div className="mb-8">
                         <p className="text-xs font-medium uppercase tracking-[0.2em] text-[#073f7070]">
                             Admin Panel
@@ -114,49 +131,70 @@ const AdminPanel = () => {
                             icon={<Users size={19} />}
                             label="Employees"
                             active={activeSection === "employees"}
-                            onClick={() => setActiveSection("employees")}
+                            onClick={() => {
+                                setActiveSection("employees");
+                                setIsMobileMenuOpen(false);
+                            }}
                         />
 
                         <SidebarButton
                             icon={<KeyRound size={19} />}
                             label="Staff Accounts"
                             active={activeSection === "staffAccounts"}
-                            onClick={() => setActiveSection("staffAccounts")}
+                            onClick={() => {
+                                setActiveSection("staffAccounts");
+                                setIsMobileMenuOpen(false);
+                            }}
                         />
 
                         <SidebarButton
                             icon={<Utensils size={19} />}
                             label="Restaurant"
                             active={activeSection === "restaurant"}
-                            onClick={() => setActiveSection("restaurant")}
+                            onClick={() => {
+                                setActiveSection("restaurant");
+                                setIsMobileMenuOpen(false);
+                            }}
                         />
 
                         <SidebarButton
                             icon={<ClipboardList size={19} />}
                             label="Orders"
                             active={activeSection === "orders"}
-                            onClick={() => setActiveSection("orders")}
+                            onClick={() => {
+                                setActiveSection("orders");
+                                setIsMobileMenuOpen(false);
+                            }}
                         />
 
                         <SidebarButton
                             icon={<UserRound size={19} />}
                             label="Customers"
                             active={activeSection === "customers"}
-                            onClick={() => setActiveSection("customers")}
+                            onClick={() => {
+                                setActiveSection("customers");
+                                setIsMobileMenuOpen(false);
+                            }}
                         />
 
                         <SidebarButton
                             icon={<CreditCard size={19} />}
                             label="Payments"
                             active={activeSection === "payments"}
-                            onClick={() => setActiveSection("payments")}
+                            onClick={() => {
+                                setActiveSection("payments");
+                                setIsMobileMenuOpen(false);
+                            }}
                         />
 
                         <SidebarButton
                             icon={<History size={19} />}
                             label="Order History"
                             active={activeSection === "history"}
-                            onClick={() => setActiveSection("history")}
+                            onClick={() => {
+                                setActiveSection("history");
+                                setIsMobileMenuOpen(false);
+                            }}
                         />
 
 
@@ -182,7 +220,7 @@ const AdminPanel = () => {
                 </aside>
 
 
-                <main className="ml-64 min-h-screen w-[calc(100%-16rem)] px-6 py-8 sm:px-10 lg:px-14 mt-20">
+                <main className="mt-20 min-h-screen w-full px-4 py-6 sm:px-6 md:ml-64 md:w-[calc(100%-16rem)] md:px-10 lg:px-14">
 
                     <div className="w-full">
                         {renderSection()}
@@ -363,7 +401,7 @@ const EmployeeSection = () => {
             )}
             {error && !notice && <div role="alert" className="mt-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
 
-            <div className="mt-8 rounded-xl border border-[#073f7015] bg-white p-6 shadow-sm">
+            <div className="mt-8 rounded-xl border border-[#073f7015] bg-white p-4 sm:p-6 shadow-sm">
                 <div className="mb-5 flex items-center justify-between">
                     <div>
                         <h3 className="text-lg font-semibold text-[#073f70]">Employees</h3>
@@ -406,7 +444,7 @@ const EmployeeSection = () => {
                 </div>
             </div>
 
-            <div className="mt-8 rounded-xl border border-[#073f7015] bg-white p-6 shadow-sm">
+            <div className="mt-8 rounded-xl border border-[#073f7015] bg-white p-4 sm:p-6 shadow-sm">
                 <h3 className="text-lg font-semibold text-[#073f70]">Add New Employee</h3>
                 <p className="mt-1 text-sm text-[#073f7070]">Add a new employee to the restaurant.</p>
                 <form className="mt-6" onSubmit={handleAddEmployee}>
@@ -438,8 +476,8 @@ const EmployeeSection = () => {
                 </form>
             </div>
 
-            <div className="mt-8 rounded-xl border border-[#073f7015] bg-white p-6 shadow-sm">
-                <h3 className="text-lg font-semibold text-[#073f70]">Employee Roles</h3>
+            <div className="mt-8 rounded-xl border border-[#073f7015] bg-white p-4 sm:p-6 shadow-sm">
+    <h3 className="text-lg font-semibold text-[#073f70]">Employee Roles</h3>
                 <p className="mt-1 text-sm text-[#073f7070]">Manage the roles assigned to employees.</p>
                 <div className="mt-6 overflow-x-auto rounded-lg border border-[#073f7015]">
                     <table className="w-full min-w-[500px] border-collapse">
@@ -459,8 +497,8 @@ const EmployeeSection = () => {
                 </div>
             </div>
 
-            <div className="mt-8 rounded-xl border border-[#073f7015] bg-white p-6 shadow-sm">
-                <h3 className="text-lg font-semibold text-[#073f70]">Add New Role</h3>
+            <div className="mt-8 rounded-xl border border-[#073f7015] bg-white p-4 sm:p-6 shadow-sm">
+    <h3 className="text-lg font-semibold text-[#073f70]">Add New Role</h3>
                 <p className="mt-1 text-sm text-[#073f7070]">Add a new employee role.</p>
                 <form className="mt-6" onSubmit={handleAddRole}>
                     <div className="grid max-w-xl grid-cols-1 gap-5 sm:grid-cols-2">
@@ -718,9 +756,9 @@ const RestaurantSection = () => {
     const handleAddMenuItem = async (e) => {
         e.preventDefault();
         if (!newMenuItem.category_id) {
-    alert("Please select a valid category.");
-    return;
-}
+            alert("Please select a valid category.");
+            return;
+        }
 
         try {
             await addMenuItem({
@@ -820,11 +858,10 @@ const RestaurantSection = () => {
                 RESTAURANT TABLES
             ======================================== */}
 
-            <div className="mt-8 rounded-xl border border-[#073f7015] bg-white p-6 shadow-sm">
-
-                <h3 className="text-lg font-semibold text-[#073f70]">
-                    Restaurant Tables
-                </h3>
+           <div className="mt-8 rounded-xl border border-[#073f7015] bg-white p-4 sm:p-6 shadow-sm">
+    <h3 className="text-lg font-semibold text-[#073f70]">
+        Restaurant Tables
+    </h3>
 
                 <p className="mt-1 text-sm text-[#073f7070]">
                     Manage the tables available in the restaurant.
@@ -1009,7 +1046,7 @@ const RestaurantSection = () => {
 
             {/* ADD RESTAURANT TABLE */}
 
-            <div className="mt-8 rounded-xl border border-[#073f7015] bg-white p-6 shadow-sm">
+            <div className="mt-8 rounded-xl border border-[#073f7015] bg-white p-4 sm:p-6 shadow-sm">
 
                 <h3 className="text-lg font-semibold text-[#073f70]">
                     Add Restaurant Table
@@ -1075,7 +1112,7 @@ const RestaurantSection = () => {
                 MENU CATEGORIES
             ======================================== */}
 
-            <div className="mt-8 rounded-xl border border-[#073f7015] bg-white p-6 shadow-sm">
+            <div className="mt-8 rounded-xl border border-[#073f7015] bg-white p-4 sm:p-6 shadow-sm">
 
                 <h3 className="text-lg font-semibold text-[#073f70]">
                     Menu Categories
@@ -1231,7 +1268,7 @@ const RestaurantSection = () => {
 
             {/* ADD CATEGORY */}
 
-            <div className="mt-8 rounded-xl border border-[#073f7015] bg-white p-6 shadow-sm">
+            <div className="mt-8 rounded-xl border border-[#073f7015] bg-white p-4 sm:p-6 shadow-sm">
 
                 <h3 className="text-lg font-semibold text-[#073f70]">
                     Add New Category
@@ -1619,7 +1656,7 @@ const RestaurantSection = () => {
 
             {/* ADD MENU ITEM */}
 
-            <div className="mt-8 rounded-xl border border-[#073f7015] bg-white p-6 shadow-sm">
+            <div className="mt-8 rounded-xl border border-[#073f7015] bg-white p-4 sm:p-6 shadow-sm">
 
                 <h3 className="text-lg font-semibold text-[#073f70]">
                     Add New Menu Item
@@ -2816,7 +2853,7 @@ const OrderSection = () => {
 
                 {/* ADD ORDER TYPE */}
 
-                <div className="mb-4 rounded-xl border border-[#073f7015] bg-white p-5 shadow-sm">
+                <div className="mb-4 rounded-xl border border-[#073f7015] bg-white p-4 sm:p-5 shadow-sm">
 
                     <form
                         onSubmit={handleAddOrderType}
@@ -2866,7 +2903,7 @@ const OrderSection = () => {
 
                 {/* ORDER TYPE TABLE */}
 
-                <div className="overflow-hidden rounded-xl border border-[#073f7015] bg-white shadow-sm">
+                <div className="overflow-x-auto rounded-xl border border-[#073f7015] bg-white shadow-sm">
 
                     {loadingOrderTypes ? (
 
@@ -3090,7 +3127,7 @@ const OrderTable = ({ showDetails, onDetails }) => {
 
 const OrderDetails = () => {
     return (
-        <div className="mt-6 rounded-lg border border-[#073f7015] bg-[#f8f6ef] p-5">
+        <div className="mt-6 rounded-lg border border-[#073f7015] bg-[#f8f6ef] p-4 sm:p-5">
             <h4 className="text-base font-semibold text-[#073f70]">
                 Order Details
             </h4>
@@ -3586,7 +3623,7 @@ const CustomerSection = () => {
             {/* Add customer form */}
 
             {showAddForm && (
-                <div className="mt-8 rounded-xl border border-[#073f7015] bg-white p-6 shadow-sm">
+                <div className="mt-8 rounded-xl border border-[#073f7015] bg-white p-4 sm:p-6 shadow-sm">
                     <div className="flex items-center justify-between">
                         <div>
                             <h3 className="text-lg font-semibold text-[#073f70]">
@@ -3902,7 +3939,7 @@ const PaymentSection = () => {
 
             {/* Payments table */}
 
-            <div className="mt-8 rounded-xl border border-[#073f7015] bg-white p-6 shadow-sm">
+            <div className="mt-8 rounded-xl border border-[#073f7015] bg-white p-4 sm:p-6 shadow-sm">
                 <div className="flex items-center justify-between">
                     <div>
                         <h3 className="text-lg font-semibold text-[#073f70]">
@@ -4666,7 +4703,7 @@ const StaffAccountsSection = () => {
             </div>
 
             {/* Staff list */}
-            <div className="rounded-xl border border-[#073f7015] bg-white p-6 shadow-sm">
+            <div className="rounded-xl border border-[#073f7015] bg-white p-4 sm:p-6 shadow-sm">
 
                 <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                     <div>
@@ -4812,7 +4849,7 @@ const StaffAccountsSection = () => {
             {/* Create account / reset password modal */}
             {modal && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#073f7060] p-4">
-                    <div className="w-full max-w-md rounded-2xl bg-[#fffdf8] p-7 shadow-xl">
+                    <div className="w-full max-w-md rounded-2xl bg-[#fffdf8] p-5 sm:p-7 shadow-xl">
 
                         <h2 className="text-xl font-semibold text-[#073f70]">
                             {modal.type === "create"
@@ -4955,7 +4992,7 @@ const OrderHistorySection = () => {
                 </button>
             </div>
 
-            <div className="rounded-xl border border-[#073f7015] bg-white p-5 shadow-sm">
+            <div className="rounded-xl border border-[#073f7015] bg-white p-4 sm:p-5 shadow-sm">
 
                 <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>

@@ -81,7 +81,11 @@ export const Cart = () => {
                                         {/* Image */}
                                         <div className="h-[95px] w-[95px] shrink-0 overflow-hidden rounded-xl sm:h-[115px] sm:w-[115px]">
                                             <img
-                                                src={item.image}
+                                                src={
+                                                    item.image?.startsWith("http")
+                                                        ? item.image
+                                                        : `http://localhost:5002/uploads/menu-items/${item.image}`
+                                                }
                                                 alt={item.name}
                                                 className="h-full w-full object-cover"
                                             />
@@ -122,44 +126,44 @@ export const Cart = () => {
 
                                     {/* Quantity and Subtotal */}
                                     {/* Quantity and Price */}
-<div className="flex items-center justify-between border-t border-[#073f7015] bg-[#f8f6ef]/60 px-4 py-3 sm:px-5">
-    <div className="flex items-center gap-3">
-        <span className="text-xs font-semibold text-[#4780a0]">
-            Quantity
-        </span>
+                                    <div className="flex items-center justify-between border-t border-[#073f7015] bg-[#f8f6ef]/60 px-4 py-3 sm:px-5">
+                                        <div className="flex items-center gap-3">
+                                            <span className="text-xs font-semibold text-[#4780a0]">
+                                                Quantity
+                                            </span>
 
-        <div className="flex items-center gap-2 rounded-lg border border-[#073f7020] bg-[#fffdf8] px-2 py-1">
-            <button
-                type="button"
-                onClick={() =>
-                    updateQuantity(item.id, item.quantity - 1)
-                }
-                disabled={item.quantity <= 1}
-                className="flex h-7 w-7 items-center justify-center rounded-md text-[#073f70] transition hover:bg-[#e7e0d2] disabled:opacity-30"
-            >
-                <Minus size={14} />
-            </button>
+                                            <div className="flex items-center gap-2 rounded-lg border border-[#073f7020] bg-[#fffdf8] px-2 py-1">
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        updateQuantity(item.id, item.quantity - 1)
+                                                    }
+                                                    disabled={item.quantity <= 1}
+                                                    className="flex h-7 w-7 items-center justify-center rounded-md text-[#073f70] transition hover:bg-[#e7e0d2] disabled:opacity-30"
+                                                >
+                                                    <Minus size={14} />
+                                                </button>
 
-            <span className="min-w-[18px] text-center text-sm font-bold text-[#073f70]">
-                {item.quantity}
-            </span>
+                                                <span className="min-w-[18px] text-center text-sm font-bold text-[#073f70]">
+                                                    {item.quantity}
+                                                </span>
 
-            <button
-                type="button"
-                onClick={() =>
-                    updateQuantity(item.id, item.quantity + 1)
-                }
-                className="flex h-7 w-7 items-center justify-center rounded-md text-[#073f70] transition hover:bg-[#e7e0d2]"
-            >
-                <Plus size={14} />
-            </button>
-        </div>
-    </div>
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        updateQuantity(item.id, item.quantity + 1)
+                                                    }
+                                                    className="flex h-7 w-7 items-center justify-center rounded-md text-[#073f70] transition hover:bg-[#e7e0d2]"
+                                                >
+                                                    <Plus size={14} />
+                                                </button>
+                                            </div>
+                                        </div>
 
-    <p className="text-sm font-bold text-[#074d86]">
-        ${(Number(item.price) * item.quantity).toFixed(2)}
-    </p>
-</div>
+                                        <p className="text-sm font-bold text-[#074d86]">
+                                            ${(Number(item.price) * item.quantity).toFixed(2)}
+                                        </p>
+                                    </div>
                                 </div>
                             ))}
                         </div>

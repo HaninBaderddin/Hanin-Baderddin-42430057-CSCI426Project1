@@ -61,6 +61,44 @@ export default function Checkout() {
     const [error, setError] = useState("");
     const [success, setSuccess] = useState(false);
     const [orderNumber, setOrderNumber] = useState(null);
+    const [orderStatus, setOrderStatus] = useState("");
+    const [orderCompleted, setOrderCompleted] = useState(false);
+    useEffect(() => {
+        if (!success || !orderNumber) return;
+
+        let active = true;
+
+        const fetchOrderStatus = async () => {
+            try {
+                const response = await fetch(`${API_URL}/order-status`, {
+                    credentials: "include",
+                });
+
+                if (!response.ok) {
+                    throw new Error("Failed to fetch order status.");
+                }
+
+                const data = await response.json();
+
+                if (!active) return;
+
+                setOrderStatus(data.status);
+                setOrderCompleted(data.isCompleted);
+
+            } catch (error) {
+                console.error("ORDER TRACKING ERROR:", error);
+            }
+        };
+
+        fetchOrderStatus();
+
+        const interval = setInterval(fetchOrderStatus, 5000);
+
+        return () => {
+            active = false;
+            clearInterval(interval);
+        };
+    }, [success, orderNumber]);
 
     const subtotal = Number(total) || 0;
     const deliveryFee = orderType === "Delivery" ? DELIVERY_FEE : 0;
@@ -216,6 +254,20 @@ export default function Checkout() {
                     {orderNumber && (
                         <p className="font-semibold text-[#073f70] mb-5">
                             Order number: #{orderNumber}
+                        </p>
+                    )}
+                    {!orderCompleted ? (
+                        <div className="bg-blue-50 rounded-lg p-4 mb-5">
+                            <p className="text-sm text-gray-600 mb-2">
+                                Order Status
+                            </p>
+                            <p className="font-semibold text-[#073f70]">
+                                {orderStatus || "Checking..."}
+                            </p>
+                        </div>
+                    ) : (
+                        <p className="text-green-700 font-semibold mb-5">
+                            Your order has been completed.
                         </p>
                     )}
 
@@ -569,10 +621,11 @@ export default function Checkout() {
 
                     <div className="space-y-5 max-h-80 overflow-y-auto pr-1">
                         {cartItems.map((item) => {
-                            const image =
-                                item.image ||
-                                item.images?.[0]?.url ||
-                                "";
+                            const image = item.image
+                                ? item.image.startsWith("http")
+                                    ? item.image
+                                    : `http://localhost:5002/uploads/menu-items/${item.image}`
+                                : item.images?.[0]?.url || "";
 
                             const itemId = item.id ?? item.menuItemId;
 
